@@ -1,0 +1,426 @@
+<title>MirrorForge Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one calm reading column, chunk-grid motif in the header, components as labelled blocks */
+:root {
+  --bg: #f6f7f4;
+  --surface: #ffffff;
+  --fg: #1c211d;
+  --muted: #5c665e;
+  --line: #dde2db;
+  --accent: #3d7a4a;
+  --accent-soft: #e3efe4;
+  --stone: #eceee9;
+  --warn: #9a6a12;
+  --warn-soft: #f6ecd7;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141815; --surface: #1b201c; --fg: #e6ebe5; --muted: #9aa59c; --line: #2d352f;
+    --accent: #7cc28a; --accent-soft: #1f3324; --stone: #222824; --warn: #e0b45c; --warn-soft: #3a2f18;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141815; --surface: #1b201c; --fg: #e6ebe5; --muted: #9aa59c; --line: #2d352f;
+  --accent: #7cc28a; --accent-soft: #1f3324; --stone: #222824; --warn: #e0b45c; --warn-soft: #3a2f18;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--font-body); font-size: 16px; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 64px;
+}
+.wrap { max-width: 800px; margin: 0 auto; }
+h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; line-height: 1.2; }
+h1 { font-size: 2.4rem; margin: 0 0 8px; letter-spacing: -0.01em; }
+h2 { font-size: 1.55rem; margin: 0 0 16px; padding-top: 8px; }
+h3 { font-size: 1.12rem; margin: 28px 0 8px; }
+p { margin: 0 0 12px; max-width: 68ch; }
+ul, ol { margin: 0 0 12px; padding-left: 1.3em; max-width: 68ch; }
+li { margin-bottom: 4px; }
+li > ul { margin-top: 4px; }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+code { background: var(--stone); padding: 1px 5px; border-radius: 4px; }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+strong { font-weight: 600; }
+
+header.hero {
+  padding-block: 48px 32px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 32px;
+  position: relative;
+}
+header.hero::before {
+  content: ""; position: absolute; inset: 0;
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: -1px -1px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 100%);
+  pointer-events: none;
+}
+.hero-inner { position: relative; background: var(--bg); display: inline-block; padding: 4px 12px 8px 0; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+.lede { font-size: 1.1rem; color: var(--muted); max-width: 60ch; }
+.coords { font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); margin-top: 12px; }
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 0 0 40px; }
+.fact { background: var(--surface); padding: 14px 16px; min-width: 0; }
+.fact .k { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.fact .v { font-weight: 600; margin-top: 2px; }
+.fact .s { font-size: 0.85rem; color: var(--muted); }
+
+nav.toc { margin: 0 0 48px; }
+nav.toc ol { columns: 2; column-gap: 32px; padding-left: 1.4em; max-width: none; }
+nav.toc li { break-inside: avoid; }
+@media (max-width: 560px) { nav.toc ol { columns: 1; } }
+
+section { margin-bottom: 56px; scroll-margin-top: 16px; }
+.section-num { font-family: var(--font-mono); color: var(--accent); font-size: 0.9rem; margin-right: 8px; }
+
+/* Architecture diagram */
+.arch { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: stretch; margin: 16px 0 12px; }
+.node { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+.node h4 { margin: 0 0 2px; font-family: var(--font-display); font-size: 1rem; }
+.node .where { font-family: var(--font-mono); font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+.node ul { font-size: 0.9rem; margin: 0; padding-left: 1.1em; }
+.link { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; font-family: var(--font-mono); font-size: 0.74rem; color: var(--accent); text-align: center; }
+.link .arrow { font-size: 1.4rem; line-height: 1; }
+.node.client { grid-column: 1 / -1; border-style: dashed; }
+@media (max-width: 620px) {
+  .arch { grid-template-columns: 1fr; }
+  .link .arrow { transform: rotate(90deg); }
+}
+
+.callout { border-left: 3px solid var(--accent); background: var(--accent-soft); padding: 12px 16px; border-radius: 0 6px 6px 0; margin: 16px 0; }
+.callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+.callout p:last-child, .callout ul:last-child { margin-bottom: 0; }
+.callout .label { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 500; display: block; margin-bottom: 4px; color: var(--accent); }
+.callout.warn .label { color: var(--warn); }
+
+.table-wrap { overflow-x: auto; margin: 12px 0 16px; border: 1px solid var(--line); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; background: var(--surface); }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); font-weight: 500; background: var(--stone); }
+tr:last-child td { border-bottom: 0; }
+td code { white-space: nowrap; }
+
+.pill { display: inline-block; font-family: var(--font-mono); font-size: 0.7rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+.pill.ok { color: var(--accent); border-color: var(--accent); }
+.pill.open { color: var(--warn); border-color: var(--warn); }
+
+.phases { display: grid; gap: 10px; margin: 16px 0; }
+.phase { display: grid; grid-template-columns: 56px 1fr; gap: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; }
+.phase .n { font-family: var(--font-display); font-weight: 700; font-size: 1.6rem; color: var(--accent); line-height: 1; }
+.phase h4 { margin: 0 0 4px; font-family: var(--font-display); font-size: 1.02rem; }
+.phase ul { font-size: 0.9rem; margin: 0; }
+.phase .done { font-size: 0.85rem; color: var(--muted); margin-top: 6px; }
+.phase > div { min-width: 0; }
+
+pre.tree { background: var(--stone); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-family: var(--font-mono); font-size: 0.84rem; line-height: 1.55; margin: 12px 0; }
+
+footer { border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 0.85rem; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+html { scroll-behavior: smooth; }
+</style>
+
+<div class="wrap">
+<header class="hero">
+  <div class="hero-inner">
+    <div class="eyebrow">Projektplan · Entwurf</div>
+    <h1>MirrorForge</h1>
+    <p class="lede">Ein Creative-Spiegel des Survival-Servers zum Testen. Builds werden automatisch als Litematic gespeichert, liegen auf Survival schon an der richtigen Position und lassen sich mit anderen Spielern teilen.</p>
+    <div class="coords">Stand 18.11.2026 · noch kein Code</div>
+  </div>
+</header>
+
+<div class="facts">
+  <div class="fact"><div class="k">Version</div><div class="v">Minecraft 1.21.10</div><div class="s">Fabric, beide Server</div></div>
+  <div class="fact"><div class="k">Hosting</div><div class="v">2× Kinetic Hosting</div><div class="s">Survival + Mirror</div></div>
+  <div class="fact"><div class="k">Weltgröße</div><div class="v">ca. 10 GB</div><div class="s">Deltas statt Voll-Kopien</div></div>
+  <div class="fact"><div class="k">Zusatz-Port</div><div class="v">Funktioniert <span class="pill ok">geprüft</span></div><div class="s">Nummer zufällig</div></div>
+  <div class="fact"><div class="k">Client-Mod</div><div class="v">Erlaubt</div><div class="s">Für Platzieren &amp; Teilen</div></div>
+</div>
+
+<nav class="toc" aria-label="Inhalt">
+  <ol>
+    <li><a href="#ueberblick">Überblick</a></li>
+    <li><a href="#architektur">Architektur</a></li>
+    <li><a href="#mirror">Baustein 1: Mirror &amp; Sync</a></li>
+    <li><a href="#litematic">Baustein 2: Automatische Litematics</a></li>
+    <li><a href="#teilen">Baustein 3: Teilen</a></li>
+    <li><a href="#befehle">Befehle</a></li>
+    <li><a href="#code">Code-Struktur</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#risiken">Risiken &amp; offene Punkte</a></li>
+  </ol>
+</nav>
+
+<section id="ueberblick">
+  <h2><span class="section-num">1</span>Überblick</h2>
+  <p>Das Projekt besteht aus drei Bausteinen, die aufeinander aufbauen:</p>
+  <ol>
+    <li><strong>Mirror &amp; Sync:</strong> Ein zweiter Server enthält eine Kopie der Survival-Welt im Creative-Modus. Änderungen auf Survival kommen laufend nach, aber nie in die andere Richtung.</li>
+    <li><strong>Automatische Litematics:</strong> Was du auf dem Mirror baust, wird als <code>.litematic</code> gespeichert, zusammen mit den Welt-Koordinaten. Weil der Mirror dieselben Koordinaten hat wie Survival, liegt die Schematic auf Survival sofort an der richtigen Stelle.</li>
+    <li><strong>Teilen:</strong> Fertige Builds landen in einer Bibliothek. Mitspieler können sie im Spiel durchsuchen und laden, auf beiden Servern.</li>
+  </ol>
+  <p>Alle Texte, die Spieler sehen (Befehle, Menüs, Meldungen), sind auf Englisch.</p>
+</section>
+
+<section id="architektur">
+  <h2><span class="section-num">2</span>Architektur</h2>
+  <p>Es gibt drei Mods und eine Bibliothek, die auf dem Mirror liegt.</p>
+
+  <div class="arch" role="img" aria-label="Survival-Server mit MirrorLink verbindet sich zum Mirror-Server mit MirrorForge. Die Client-Mod spricht mit beiden.">
+    <div class="node">
+      <div class="where">Kinetic #1 · Survival</div>
+      <h4>MirrorLink <span class="pill">Server-Mod</span></h4>
+      <ul>
+        <li>merkt sich geänderte Chunks</li>
+        <li>schickt sie an den Mirror</li>
+        <li>reicht die Bibliothek an Spieler auf Survival weiter</li>
+      </ul>
+    </div>
+    <div class="link"><span class="arrow">⟶</span>Chunks<br>über Zusatz-Port<br><span class="arrow">⟵</span>Bibliothek</div>
+    <div class="node">
+      <div class="where">Kinetic #2 · Mirror (Creative)</div>
+      <h4>MirrorForge <span class="pill">Server-Mod</span></h4>
+      <ul>
+        <li>nimmt Chunks an und schreibt sie in die Welt</li>
+        <li>Projekt-Zonen, Litematic-Export</li>
+        <li>speichert die Bibliothek</li>
+      </ul>
+    </div>
+    <div class="node client">
+      <div class="where">Bei jedem Spieler</div>
+      <h4>MirrorForge Client <span class="pill">Client-Mod</span></h4>
+      <ul>
+        <li>Bibliothek im Spiel durchsuchen und Builds herunterladen</li>
+        <li>Build in Litematica automatisch an der richtigen Position platzieren</li>
+        <li>kann später ein Modul der All-in-one-Client-Mod werden</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout">
+    <span class="label">Grundregel</span>
+    <p>Daten fließen nur von Survival zum Mirror. MirrorLink hat keine Funktion, die auf Survival Blöcke ändert. Ein Fehler auf dem Mirror kann die Survival-Welt also nicht beschädigen.</p>
+  </div>
+</section>
+
+<section id="mirror">
+  <h2><span class="section-num">3</span>Baustein 1: Mirror &amp; Sync</h2>
+
+  <h3>Erster Klon</h3>
+  <ul>
+    <li>Ein Backup der Survival-Welt aus dem Kinetic-Panel herunterladen und auf den Mirror hochladen (einmalig ca. 10 GB).</li>
+    <li>Der Mirror nutzt denselben Seed und alle drei Dimensionen.</li>
+    <li>Beim Klonen merkt sich MirrorForge den Ausgangszustand als <strong>Basis</strong>. Die braucht später der Delta-Export.</li>
+  </ul>
+
+  <h3>Laufender Sync über den Zusatz-Port</h3>
+  <ol>
+    <li>Im Kinetic-Panel des Mirrors einen Zusatz-Port öffnen und die Nummer in beide Configs eintragen.</li>
+    <li>MirrorLink auf Survival baut die Verbindung von sich aus auf. Survival braucht dafür keinen eigenen Port.</li>
+    <li>Wenn Minecraft auf Survival einen Chunk speichert, nimmt MirrorLink genau diese Daten und schickt sie komprimiert an den Mirror. Es wird nur übertragen, was sich wirklich geändert hat.</li>
+    <li>Ist der Mirror gerade nicht erreichbar, sammelt MirrorLink die geänderten Chunks und schickt sie später nach.</li>
+  </ol>
+  <p><strong>Wann synchronisiert wird</strong> (einstellbar): fast live bei jedem Speichern, nach Zeitplan (z. B. stündlich) oder nur per Befehl.</p>
+
+  <h3>Sicherheit der Verbindung</h3>
+  <ul>
+    <li>Beide Configs enthalten einen gemeinsamen geheimen Schlüssel, und jede Nachricht wird damit signiert.</li>
+    <li>Wer den offenen Port findet, aber den Schlüssel nicht kennt, wird abgewiesen.</li>
+    <li>Der Mirror nimmt nur Chunk-Daten an und kann Survival keine Befehle schicken.</li>
+  </ul>
+
+  <h3>Regeln beim Übernehmen</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Situation auf dem Mirror</th><th>Was passiert mit dem neuen Chunk</th></tr></thead>
+      <tbody>
+        <tr><td>Normaler Chunk, nicht geladen</td><td>Wird direkt in die Welt geschrieben.</td></tr>
+        <tr><td>Ein Spieler steht gerade dort</td><td>Wartet, bis der Chunk entladen ist, dann wird er übernommen.</td></tr>
+        <tr><td>Chunk liegt in einer Projekt-Zone</td><td>Wird <strong>nicht</strong> in die Welt geschrieben, damit dein Build bleibt. Nur die Basis wird aktualisiert.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3>Creative-Profil des Mirrors</h3>
+  <ul>
+    <li>Gamemode Creative für alle, eigene Whitelist und OP-Liste.</li>
+    <li>Gamerules zum Testen: kein Mob-Spawn, fester Tag, kein Wetter (jeweils abschaltbar).</li>
+    <li>Spieler-Inventare von Survival werden nicht übernommen.</li>
+    <li>Ressourcen: wenige Spieler, keine Mobs, also reicht ein kleines Paket (ca. 4–6 GB RAM).</li>
+  </ul>
+
+  <div class="callout">
+    <span class="label">Fallback</span>
+    <p>Falls die direkte Verbindung einmal nicht geht, kann der Mirror geänderte Region-Dateien auch per SFTP von Survival holen. Das ist gröber (ganze Region-Dateien statt einzelner Chunks), kommt aber ohne Port aus. Es ist als spätere Option geplant und wird nicht zuerst gebaut.</p>
+  </div>
+</section>
+
+<section id="litematic">
+  <h2><span class="section-num">4</span>Baustein 2: Automatische Litematics</h2>
+
+  <h3>Projekt-Zonen</h3>
+  <ul>
+    <li>Du legst eine Zone an, z. B. mit <code>/project create iron-farm</code> und zwei Ecken (per Wand-Item oder Befehl).</li>
+    <li>Eine Zone ist zugleich ein Schutzbereich: Der Sync überschreibt dort nichts.</li>
+    <li>Später optional: Die Mod schlägt Zonen selbst vor, wenn sich an einer Stelle viele Block-Änderungen häufen. Ein Vorschlag wird erst durch Bestätigung zur Zone.</li>
+  </ul>
+
+  <h3>Export</h3>
+  <ul>
+    <li>Ein eigener Writer erzeugt echte <code>.litematic</code>-Dateien im Format, das Litematica für 1.21.10 erwartet.</li>
+    <li>Inhalt: Blöcke, optional Block-Entities (Truhen, Schilder, Spawner-Einstellungen) und Entities (Item-Frames, Rüstungsständer).</li>
+    <li>Wann exportiert wird: per Befehl, automatisch in festen Abständen oder beim Verlassen der Zone.</li>
+    <li>Jeder Export wird eine neue Version (<code>v1</code>, <code>v2</code>, …), ältere Stände bleiben abrufbar.</li>
+  </ul>
+
+  <h3>Richtige Position auf Survival</h3>
+  <p>Eine Litematic-Datei speichert nicht, wo in der Welt sie hingehört. Deshalb gibt es zwei Teile:</p>
+  <ul>
+    <li><strong>Begleitdatei</strong> zu jedem Export mit Welt, Dimension, Ursprungs-Koordinaten (z. B. <span class="mono">X 1024 · Y 64 · Z −512</span>), Größe, Autor und Version. Die Koordinaten stehen zusätzlich in der Beschreibung der Schematic.</li>
+    <li>Die <strong>Client-Mod</strong> liest das und legt in Litematica automatisch die Platzierung genau dort an. Du lädst den Build, und er steht auf Survival schon an der richtigen Stelle.</li>
+    <li>Ohne Client-Mod zeigt der Chat die Koordinaten an, und man setzt die Platzierung von Hand.</li>
+  </ul>
+
+  <h3>Delta-Export</h3>
+  <p>Normalerweise landet alles in der Zone in der Schematic, auch Gras, Stein und Bäume, die schon vorher da waren. Der Delta-Export vergleicht jeden Block mit der Basis von Survival und nimmt nur Unterschiede auf.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Block in der Zone</th><th>Im Delta-Export?</th></tr></thead>
+      <tbody>
+        <tr><td>Gleich wie auf Survival</td><td>Nein, bleibt leer</td></tr>
+        <tr><td>Neu gesetzt oder ersetzt</td><td>Ja</td></tr>
+        <tr><td>Abgebaut (vorher Stein, jetzt Luft)</td><td>Ja, als „hier muss Luft hin“ (abschaltbar)</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Ergebnis: Die Materialliste zeigt nur, was du wirklich besorgen musst. Litematica zeigt auf Survival nur, was noch zu tun ist, und die Dateien sind kleiner.</p>
+  <p><strong>Beispiel:</strong> Du baust eine Farm in einen Hügel und gräbst dafür einen Teil weg. Der normale Export enthält den ganzen Hügel, der Delta-Export nur die Farm und die Stellen, die ausgegraben werden müssen.</p>
+  <p>Weil der Sync die Basis auch in Projekt-Zonen aktuell hält, stimmt der Vergleich auch dann, wenn auf Survival inzwischen jemand in der Nähe gebaut hat.</p>
+</section>
+
+<section id="teilen">
+  <h2><span class="section-num">5</span>Baustein 3: Teilen</h2>
+  <ul>
+    <li><strong>Speicherort:</strong> Die Bibliothek liegt auf dem Mirror. MirrorLink reicht sie über dieselbe Verbindung an Survival weiter, also kommst du von beiden Servern aus dran.</li>
+    <li><strong>Einträge:</strong> Name, Autor, Beschreibung, Tags, Größe, Materialliste, Vorschaubild, Version und Koordinaten.</li>
+    <li><strong>Sichtbarkeit:</strong> private, bestimmte Spieler oder Gruppen, oder public.</li>
+    <li><strong>Herunterladen:</strong> Die Client-Mod lädt die Datei in Stücken über einen Fabric-Netzwerkkanal direkt in den Litematica-Ordner und platziert sie an der richtigen Stelle.</li>
+    <li><strong>Grenzen:</strong> Maximale Größe pro Datei und Speicherplatz pro Spieler. Admins können Einträge ausblenden oder löschen.</li>
+    <li><strong>Später optional:</strong> Eine kleine Webseite mit Download-Links für Leute ohne Client-Mod.</li>
+  </ul>
+</section>
+
+<section id="befehle">
+  <h2><span class="section-num">6</span>Befehle</h2>
+  <p>Erster Entwurf, die Namen können sich noch ändern.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Befehl</th><th>Server</th><th>Was er macht</th></tr></thead>
+      <tbody>
+        <tr><td><code>/mirror status</code></td><td>beide</td><td>Verbindung, letzter Sync, wartende Chunks</td></tr>
+        <tr><td><code>/mirror sync</code></td><td>Survival</td><td>Sync sofort auslösen</td></tr>
+        <tr><td><code>/mirror pause</code> / <code>resume</code></td><td>Survival</td><td>Sync anhalten oder fortsetzen</td></tr>
+        <tr><td><code>/project create &lt;name&gt;</code></td><td>Mirror</td><td>Zone aus der aktuellen Auswahl anlegen</td></tr>
+        <tr><td><code>/project list</code></td><td>Mirror</td><td>Eigene Zonen anzeigen</td></tr>
+        <tr><td><code>/project export &lt;name&gt; [--delta]</code></td><td>Mirror</td><td>Litematic erzeugen, optional als Delta</td></tr>
+        <tr><td><code>/project delete &lt;name&gt;</code></td><td>Mirror</td><td>Zone entfernen (der Build bleibt stehen)</td></tr>
+        <tr><td><code>/share &lt;name&gt; &lt;player|group|public&gt;</code></td><td>beide</td><td>Build freigeben</td></tr>
+        <tr><td><code>/unshare &lt;name&gt; [player]</code></td><td>beide</td><td>Freigabe zurücknehmen</td></tr>
+        <tr><td><code>/library</code></td><td>beide</td><td>Bibliothek öffnen (mit Client-Mod als Menü)</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="code">
+  <h2><span class="section-num">7</span>Code-Struktur</h2>
+  <p>Ein Gradle-Projekt in Java mit mehreren Modulen, damit gemeinsamer Code nur einmal existiert:</p>
+<pre class="tree">mirrorforge/
+├─ core/            gemeinsam: Litematic-Writer, Block-Vergleich, Protokoll, Signatur
+├─ mirrorlink/      Server-Mod für Survival (Chunks erfassen und senden)
+├─ mirrorforge/     Server-Mod für den Mirror (empfangen, Zonen, Export, Bibliothek)
+└─ client/          Client-Mod (Bibliothek-Menü, Download, Auto-Platzierung)</pre>
+</section>
+
+<section id="roadmap">
+  <h2><span class="section-num">8</span>Roadmap</h2>
+  <p>Jede Phase endet mit etwas, das man benutzen kann.</p>
+  <div class="phases">
+    <div class="phase"><div class="n">0</div><div>
+      <h4>Mirror aufsetzen</h4>
+      <ul><li>Zweiten Kinetic-Server buchen (gleiches Rechenzentrum), Zusatz-Port öffnen</li><li>Erster Klon per Panel-Backup, Creative-Profil einrichten</li></ul>
+      <div class="done">Fertig, wenn: Man auf dem Mirror in einer Kopie der Survival-Welt im Creative-Modus spielen kann.</div>
+    </div></div>
+    <div class="phase"><div class="n">1</div><div>
+      <h4>Verbindung &amp; Chunk-Sync</h4>
+      <ul><li>Zuerst eine winzige Test-Mod, die nur prüft, ob Survival den Mirror erreicht</li><li>Danach MirrorLink: geänderte Chunks erfassen, signiert senden, auf dem Mirror übernehmen</li><li><code>/mirror status</code>, <code>sync</code>, <code>pause</code></li></ul>
+      <div class="done">Fertig, wenn: Ein Block, der auf Survival abgebaut wird, kurz danach auch auf dem Mirror fehlt.</div>
+    </div></div>
+    <div class="phase"><div class="n">2</div><div>
+      <h4>Projekt-Zonen &amp; Export</h4>
+      <ul><li>Zonen anlegen, die als Schutz vor dem Sync dienen</li><li>Litematic-Writer plus Begleitdatei mit Koordinaten, Versionen</li></ul>
+      <div class="done">Fertig, wenn: Eine exportierte Datei in Litematica lädt und dasselbe zeigt wie der Build auf dem Mirror.</div>
+    </div></div>
+    <div class="phase"><div class="n">3</div><div>
+      <h4>Auto-Platzierung</h4>
+      <ul><li>Client-Mod liest die Begleitdatei und legt die Platzierung in Litematica an</li></ul>
+      <div class="done">Fertig, wenn: Der Build auf Survival ohne Zutun an der richtigen Stelle erscheint.</div>
+    </div></div>
+    <div class="phase"><div class="n">4</div><div>
+      <h4>Delta-Export</h4>
+      <ul><li>Vergleich mit der Basis, nur Unterschiede exportieren</li><li>Option für „hier muss Luft hin“</li></ul>
+      <div class="done">Fertig, wenn: Die Materialliste nur die wirklich neuen Blöcke enthält.</div>
+    </div></div>
+    <div class="phase"><div class="n">5</div><div>
+      <h4>Teilen</h4>
+      <ul><li>Bibliothek auf dem Mirror, Zugriff von beiden Servern</li><li><code>/share</code>, <code>/library</code>, Menü in der Client-Mod, Rechte und Grenzen</li></ul>
+      <div class="done">Fertig, wenn: Ein Mitspieler deinen Build auf Survival findet, lädt und an der richtigen Stelle sieht.</div>
+    </div></div>
+    <div class="phase"><div class="n">6</div><div>
+      <h4>Extras</h4>
+      <ul><li>SFTP-Fallback für den Sync</li><li>Automatische Zonen-Vorschläge</li><li>Webseite für die Bibliothek</li></ul>
+      <div class="done">Optional, nach Bedarf.</div>
+    </div></div>
+  </div>
+</section>
+
+<section id="risiken">
+  <h2><span class="section-num">9</span>Risiken &amp; offene Punkte</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Punkt</th><th>Status</th><th>Was wir tun</th></tr></thead>
+      <tbody>
+        <tr><td>Zusatz-Port auf Kinetic</td><td><span class="pill ok">geklärt</span></td><td>Funktioniert. Die Nummer ist zufällig und kommt in die Config.</td></tr>
+        <tr><td>Ausgehende Verbindung von Survival zum Mirror</td><td><span class="pill open">offen</span></td><td>Ist bei Hostern normalerweise erlaubt. Die Test-Mod in Phase 1 prüft es als Erstes, sonst greift der SFTP-Fallback.</td></tr>
+        <tr><td>Litematica für 1.21.10</td><td><span class="pill open">offen</span></td><td>Vor Phase 3 prüfen. Ohne passende Version funktioniert der Export trotzdem, nur die Auto-Platzierung nicht.</td></tr>
+        <tr><td>Genaues Dateiformat (DataVersion)</td><td><span class="pill open">offen</span></td><td>Beim Bau des Writers für 1.21.10 nachsehen und mit echten Litematica-Dateien vergleichen.</td></tr>
+        <tr><td>Sync überschreibt Creative-Builds</td><td><span class="pill">eingeplant</span></td><td>Projekt-Zonen sind geschützt, geladene Chunks werden erst nach dem Entladen übernommen.</td></tr>
+        <tr><td>Größe der Welt</td><td><span class="pill">eingeplant</span></td><td>Nur ein Voll-Klon am Anfang, danach nur Deltas.</td></tr>
+        <tr><td>Zukünftige Minecraft-Updates</td><td><span class="pill">beobachten</span></td><td>Beide Server und alle Clients müssen auf derselben Version sein. Mods bei jedem Update anpassen.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<footer>
+  MirrorForge ist ein Arbeitstitel. Programmiert wird erst nach deinem Okay, angefangen mit Phase 0 und der Test-Mod aus Phase 1.
+</footer>
+</div>
