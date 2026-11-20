@@ -1,0 +1,37 @@
+// Shared build setup for the two Fabric server mods (mirrorlink, mirrorforge).
+apply plugin: 'net.fabricmc.fabric-loom-remap'
+
+base {
+	archivesName = project.name
+}
+
+dependencies {
+	minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
+	mappings loom.officialMojangMappings()
+	modImplementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
+	modImplementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
+
+	implementation project(':core')
+	include project(':core')
+}
+
+loom {
+	runs {
+		// Only the dedicated server matters for these mods.
+		remove client
+	}
+}
+
+processResources {
+	def version = project.version
+	inputs.property "version", version
+
+	filesMatching("fabric.mod.json") {
+		expand "version": version
+	}
+}
+
+java {
+	sourceCompatibility = JavaVersion.VERSION_21
+	targetCompatibility = JavaVersion.VERSION_21
+}

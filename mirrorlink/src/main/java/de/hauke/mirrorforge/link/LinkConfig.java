@@ -1,0 +1,47 @@
+package de.hauke.mirrorforge.link;
+
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
+import java.io.IOException;
+import java.io.Reader;
+import java.io.Writer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+/** {@code config/mirrorlink.json} on the survival server. */
+public final class LinkConfig {
+	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
+
+	/** Host of the mirror server, e.g. "144.76.92.72". */
+	public String host = "";
+	/** The extra port opened on the mirror for MirrorLink (not the Minecraft port). */
+	public int port = 0;
+	/** Must be the same secret as in config/mirrorforge.json on the mirror. */
+	public String secret = "";
+	/** Set to false to keep collecting changes without connecting. */
+	public boolean enabled = true;
+
+	public boolean isComplete() {
+		return !host.isBlank() && port > 0 && port <= 65535 && !secret.isBlank();
+	}
+
+	public static LinkConfig loadOrCreate(Path file) throws IOException {
+		if (Files.notExists(file)) {
+			LinkConfig config = new LinkConfig();
+			config.save(file);
+			return config;
+		}
+		try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+			LinkConfig config = GSON.fromJson(reader, LinkConfig.class);
+			return config != null ? config : new LinkConfig();
+		}
+	}
+
+	public void save(Path file) throws IOException {
+		Files.createDirectories(file.getParent());
+		try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+			GSON.toJson(this, writer);
+		}
+	}
+}

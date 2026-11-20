@@ -1,0 +1,29 @@
+{
+	"schemaVersion": 1,
+	"id": "mirrorforge",
+	"version": "${version}",
+	"name": "MirrorForge",
+	"description": "Runs on the creative mirror server and applies the chunks MirrorLink sends from survival.",
+	"authors": [
+		"hauke"
+	],
+	"license": "LGPL-3.0-only",
+	"environment": "server",
+	"entrypoints": {
+		"server": [
+			"de.hauke.mirrorforge.mirror.MirrorForge"
+		]
+	},
+	"mixins": [
+		"mirrorforge.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.17.0",
+		"minecraft": "~1.21.10",
+		"java": ">=21",
+		"fabric-api": "*"
+	},
+	"breaks": {
+		"mirrorlink": "*"
+	}
+}

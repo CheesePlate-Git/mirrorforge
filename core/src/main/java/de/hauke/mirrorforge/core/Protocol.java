@@ -1,0 +1,46 @@
+package de.hauke.mirrorforge.core;
+
+/**
+ * Constants of the MirrorLink wire protocol.
+ *
+ * <p>Connection flow (the survival server is always the client, the mirror is the server):
+ * <pre>
+ *   mirror   -> HELLO     magic, protocol version, server nonce
+ *   survival -> AUTH      protocol version, data version, client nonce, HMAC proof
+ *   mirror   -> AUTH_OK   HMAC proof of the mirror   (or AUTH_FAIL with a reason)
+ *   ... from here on every frame carries a sequence number and an HMAC ...
+ *   survival -> CHUNK     one chunk or entity chunk
+ *   mirror   -> ACK       chunk stored durably on the mirror
+ *   both     -> PING/PONG keep-alive
+ * </pre>
+ */
+public final class Protocol {
+	private Protocol() {
+	}
+
+	/** "MFRG" */
+	public static final int MAGIC = 0x4D465247;
+	public static final int VERSION = 1;
+
+	/** Upper bound for a single frame. Chunk NBT is compressed and usually far below 1 MiB. */
+	public static final int MAX_FRAME_BYTES = 16 * 1024 * 1024;
+	public static final int NONCE_BYTES = 32;
+	public static final int MAC_BYTES = 32;
+
+	public static final int HANDSHAKE_TIMEOUT_MS = 10_000;
+	/** A connection without any frame for this long is considered dead. */
+	public static final int READ_TIMEOUT_MS = 45_000;
+	public static final int PING_INTERVAL_MS = 15_000;
+
+	// Handshake frames (not authenticated)
+	public static final byte HELLO = 1;
+	public static final byte AUTH = 2;
+	public static final byte AUTH_OK = 3;
+	public static final byte AUTH_FAIL = 4;
+
+	// Session frames (authenticated)
+	public static final byte PING = 10;
+	public static final byte PONG = 11;
+	public static final byte CHUNK = 20;
+	public static final byte ACK = 21;
+}
