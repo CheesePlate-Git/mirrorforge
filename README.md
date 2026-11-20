@@ -19,16 +19,16 @@ Decisions and constraints are in [`docs/decisions.md`](docs/decisions.md).
 | `core`        | –                  | Shared code: protocol, signing (later: schematic writer)       |
 | `mirrorlink`  | Survival (server)  | Capture changed chunks and send them to the mirror             |
 | `mirrorforge` | Mirror (server)    | Apply chunks, project zones, export, library                   |
-| `client`      | Players (client)   | Library menu, download, auto-placement in Litematica (planned) |
+| `mirrormatica`| Players (client)   | Auto-placement, shared placements, `/library` menu (planned)   |
 
 All text players see (commands, menus, messages) is in English.
 
 ## Roadmap
 
-0. Set up the mirror (server split, extra port, first clone)
+0. Set up the mirror (server split, extra port, first clone) ✅
 1. Chunk sync over the extra port ✅ (0.1.0)
-2. Project zones and schematic export with coordinates
-3. Auto-placement in Litematica (client)
+2. Project zones, schematic export with coordinates, sub-schematics
+3. Mirrormatica (client mod): auto-placement in Litematica and shared placements (replaces Syncmatica)
 4. Delta export against the survival base
-5. Sharing: library, `/share`, `/library`
-6. Extras: SFTP fallback, zone suggestions, website
+5. Library: `/share`, `/library`
+6. Zone suggestions

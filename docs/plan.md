@@ -57,7 +57,7 @@ flowchart LR
     subgraph M["Kinetic split · Mirror (creative) · 2 GB"]
         MF["MirrorForge (server mod)<br/>applies chunks<br/>project zones, schematic export<br/>stores the library"]
     end
-    C["MirrorForge Client (client mod)<br/>library, download<br/>auto-placement in Litematica"]
+    C["Mirrormatica (client mod)<br/>library, download<br/>auto-placement in Litematica"]
 
     ML -- "chunks over the extra port" --> MF
     MF -- "library" --> ML
@@ -65,7 +65,7 @@ flowchart LR
     C --- MF
 ```
 
-The client mod may later become a module of the all-in-one client mod.
+The client mod is called **Mirrormatica**. It may later become a module of the all-in-one client mod.
 
 > **Ground rule:** Data only flows from survival to the mirror. MirrorLink has
 > no feature that changes blocks on survival, so a bug on the mirror cannot
@@ -165,10 +165,8 @@ clone does not sit there as archive and unpacked at the same time.
 - When nobody is building, the mirror can be stopped. Survival collects the
   changed chunks and sends them once the mirror is back.
 
-> **Fallback:** If the direct connection ever fails, the mirror can also fetch
-> changed region files from survival over SFTP. That is coarser (whole region
-> files instead of single chunks) but needs no port. It is planned as a later
-> option and not built first.
+> **No SFTP fallback:** The direct connection works on Kinetic, so the earlier
+> idea of fetching region files over SFTP is dropped.
 
 ## 4. Part 2: Automatic schematics
 
@@ -177,8 +175,8 @@ clone does not sit there as archive and unpacked at the same time.
 - You create a zone, e.g. with `/project create iron-farm` and two corners (via
   a wand item or a command).
 - A zone is also a protected area: the sync does not overwrite anything there.
-- Later, optionally: the mod suggests zones by itself where many block changes
-  pile up. A suggestion only becomes a zone once confirmed.
+- The mod also suggests zones by itself where many block changes pile up
+  (Phase 6). A suggestion only becomes a zone once confirmed.
 
 ### Export
 
@@ -193,17 +191,53 @@ clone does not sit there as archive and unpacked at the same time.
 
 ### Correct position on survival
 
-A Litematica file does not store where in the world it belongs. So there are two
-parts:
+A Litematica file does not store where in the world it belongs. MirrorForge
+adds that information without creating any extra visible files:
 
-- A **sidecar file** for every export with world, dimension, origin
-  coordinates (e.g. `X 1024 · Y 64 · Z −512`), size, author and version. The
-  coordinates are also put into the schematic's description.
-- The **client mod** reads it and automatically creates the placement at
+- **Inside the `.litematic` itself:** the export writes an extra NBT tag
+  `MirrorForge` into the file with dimension, origin coordinates
+  (e.g. `X 1024 · Y 64 · Z −512`), parts and build order, author, project and
+  version. Litematica ignores unknown tags, so the file stays a completely
+  normal schematic. The info travels with the file when it is shared.
+- **In the description:** the coordinates are also written into the
+  schematic's description, readable in Litematica's menu even without the mod.
+- **Client index as backup:** Litematica drops unknown tags when it saves a
+  file again (e.g. after editing it in game). So the client mod also keeps a
+  small index in `config/mirrorforge/placements.json` (in the `.minecraft`
+  folder, not in `schematics/`), keyed by the file's hash. Placement state such
+  as the current build step lives there too.
+- **Folder:** downloads and exports go to `schematics/MirrorForge/<project>/`,
+  so they do not clutter your own schematic folders.
+- **No sidecar `.txt`/`.json` files** next to the schematics.
+- The **client mod** reads the tag and automatically creates the placement at
   exactly that spot in Litematica. You load the build, and it already sits at
   the right place on survival.
 - Without the client mod, the chat shows the coordinates and you place it by
   hand.
+
+### Sub-schematics
+
+Big builds are rarely built on survival in one go. A zone can therefore be split
+into **sub-schematics**: named parts such as `foundation`, `redstone`,
+`killing-chamber` or `decoration`.
+
+- **Defining parts:** inside a zone you mark areas as parts
+  (`/project part add <zone> <name>` with a selection). Parts may overlap and do
+  not have to cover the whole zone. A quick option splits by height
+  (`/project part layers <zone> <every n blocks>`).
+- **In the file:** Litematica natively supports several regions in one
+  `.litematic`. Each part becomes such a region, so one file holds the whole
+  build, and the parts can still be shown, hidden or placed individually in
+  Litematica.
+- **Separate files on request:** `/project export <zone> --parts` additionally
+  writes one file per part, each with its own coordinates in its `MirrorForge`
+  tag.
+  Useful for sharing only the redstone of a farm, for example.
+- **Order:** parts get a build order (`1 foundation`, `2 redstone`, …). The
+  client mod can then show only the current step on survival and move to the
+  next one when it is finished.
+- **Material lists** exist per part, so you can gather materials step by step.
+- Parts work with the normal and the delta export.
 
 ### Delta export
 
@@ -240,8 +274,50 @@ meantime.
   right spot.
 - **Limits:** maximum size per file and storage per player. Admins can hide or
   delete entries.
-- **Later, optionally:** a small website with download links for people without
-  the client mod.
+
+### Library menu (`/library`)
+
+`/library` (or a key bind) opens a menu on the client that shows everything the
+server has, in one place. The server only sends the data; the menu itself is
+part of the client mod.
+
+| Tab | Shows | Actions |
+|---|---|---|
+| **Library** | All builds you may see (public, shared with you, your own), with search, tags, author, size, preview image | Download & place, show material list, share, delete (own) |
+| **Placements** | All shared placements on this server, i.e. what Syncmatica showed: name, owner, dimension, distance to you | Load/unload in Litematica, show in world, move/remove (owner or admin), share your own |
+| **My projects** | Your zones on the mirror with their exports, versions and parts | Export, export as delta, share, open a version |
+
+- **Same menu on both servers.** On survival the library comes from the mirror
+  via MirrorLink; the placements are those of the server you are on.
+- **Live updates:** if someone shares or moves a placement while the menu is
+  open, it updates right away.
+- **Without the client mod:** `/library` prints a short list in chat with
+  clickable entries (coordinates, author), so nobody is locked out.
+
+### Shared placements (replaces Syncmatica)
+
+Survival currently runs Syncmatica, which shares Litematica placements between
+all players on a server. MirrorForge takes over that job, so Syncmatica can be
+removed afterwards.
+
+- **What it does:** A player shares a placement (file plus position, rotation,
+  mirror). Everyone with the client mod sees it in Litematica at the same spot
+  and downloads the file automatically. Moving, rotating or removing it updates
+  it for everyone, with the owner and admins allowed to change it.
+- **Works on its own:** It runs over MirrorLink on survival and MirrorForge on
+  the mirror; it does not need Syncmatica on the server or the client.
+- **Works next to Syncmatica:** As long as Syncmatica is still installed, both
+  use separate network channels and do not get in each other's way. The client
+  mod warns if Syncmatica's client part is also active, so placements do not
+  show up twice.
+- **Import:** On first start, MirrorLink imports the existing Syncmatica
+  placements (`world/syncmatica/placements.json` plus the files in
+  `syncmatics/`), so nothing is lost when switching. Today that is 2 active
+  placements and 81 stored files.
+- **Plus MirrorForge features:** shared placements keep parts and build order,
+  and delta exports and library downloads can be shared the same way.
+- **Without the client mod:** players see nothing, like with Syncmatica. They
+  can still get coordinates in chat.
 
 ## 6. Commands
 
@@ -256,9 +332,14 @@ First draft; names may still change.
 | `/project list` | mirror | Show your zones |
 | `/project export <name> [--delta]` | mirror | Create a schematic, optionally as a delta |
 | `/project delete <name>` | mirror | Remove a zone (the build stays) |
+| `/project part add <zone> <name>` | mirror | Mark the current selection as a sub-schematic |
+| `/project part layers <zone> <n>` | mirror | Split the zone into parts of n block layers |
+| `/project part list` / `remove` / `order` | mirror | Manage parts and their build order |
+| `/project suggestions` | mirror | Show open zone suggestions (Phase 6) |
+| `/placement share` / `unshare` | survival | Share a Litematica placement with everyone (client mod; Phase 3) |
 | `/share <name> <player\|group\|public>` | both | Share a build |
 | `/unshare <name> [player]` | both | Revoke sharing |
-| `/library` | both | Open the library (as a menu with the client mod) |
+| `/library` | both | Open the library menu (library, shared placements, your projects); chat list without the client mod |
 
 ## 7. Code layout
 
@@ -270,7 +351,7 @@ mirrorforge/
 ├─ core/            shared: protocol, signing (later: schematic writer, block diff)
 ├─ mirrorlink/      server mod for survival (capture and send chunks)
 ├─ mirrorforge/     server mod for the mirror (receive, zones, export, library)
-└─ client/          client mod (library menu, download, auto-placement) – not yet
+└─ mirrormatica/    client mod (auto-placement, shared placements, library) – not yet
 ```
 
 ## 8. Roadmap
@@ -282,7 +363,7 @@ Every phase ends with something usable.
   (1.5/0.5), 200 % CPU, 20 GB; both with Aikar's flags
 - ✅ Extra port opened on the mirror
 - ✅ First clone from a panel backup (uploaded via SFTP)
-- Creative profile on the mirror (game mode, game rules)
+- ✅ Mirror playable as a creative copy of the survival world
 
 **Done when:** You can play in creative mode on the mirror in a copy of the
 survival world.
@@ -300,38 +381,69 @@ survival world.
 
 **Done when:** A block mined on survival is gone on the mirror shortly after.
 
-### Phase 2 – Project zones & export
+### Phase 2 – Project zones, export & sub-schematics
 - Create zones that protect against the sync
-- Schematic writer plus sidecar file with coordinates, versions
+- Schematic writer with the `MirrorForge` tag (coordinates, project, version)
+- Sub-schematics: parts as Litematica regions, optional one file per part,
+  build order
 
 **Done when:** An exported file loads in Litematica and shows the same as the
-build on the mirror.
+build on the mirror, with each part as its own region.
 
-### Phase 3 – Auto-placement
-- Client mod reads the sidecar file and creates the placement in Litematica
+### Phase 3 – Mirrormatica (client mod): auto-placement & shared placements
+- Client mod reads the `MirrorForge` tag (or its index) and creates the
+  placement in Litematica
+- Parts: show them individually and step through the build order
+- Shared placements for all players, replacing Syncmatica; import of the
+  existing Syncmatica placements
 
 **Done when:** The build appears in the right spot on survival without any
-manual steps.
+manual steps, other players see shared placements, and Syncmatica can be
+removed.
 
 ### Phase 4 – Delta export
 - Compare with the base, export only differences
 - Option for "air goes here"
+- Same tag and parts, so auto-placement and sharing from Phase 3 work for delta
+  exports without changes
 
-**Done when:** The material list only contains the really new blocks.
+**Done when:** The material list only contains the really new blocks and the
+delta lands in the right spot on survival by itself.
 
-### Phase 5 – Sharing
+### Phase 5 – Library
 - Library on the mirror, access from both servers
 - `/share`, `/library`, menu in the client mod, permissions and limits
+- Library menu with the tabs Library, Placements and My projects
+  (Placements already exists from Phase 3 and moves into this menu)
+- Downloading from the library hands the file straight to the auto-placement
+  from Phase 3, including parts and delta exports
 
 **Done when:** Another player finds your build on survival, downloads it and
 sees it in the right spot.
 
-### Phase 6 – Extras
-- SFTP fallback for the sync
-- Automatic zone suggestions
-- Website for the library
+### Phase 6 – Zone suggestions
 
-Optional, as needed.
+1. **Recording:** MirrorForge counts block changes made by players on the mirror
+   (placing, breaking, WorldEdit, Litematica printer), per 16×16×16 section.
+   Chunks written by the sync do not count, so changes on survival never
+   trigger a suggestion.
+2. **Grouping:** Neighbouring sections with many changes within a few hours
+   are merged into one cluster; small stray edits (a few blocks) are ignored.
+3. **Suggesting:** Once a cluster is big enough (e.g. 200 changed blocks) and
+   does not overlap an existing zone, the player who made most of the changes
+   gets a chat message with the size and buttons **[Create zone]**
+   **[Show]** **[Ignore]**. **Show** outlines the box with particles.
+4. **Box:** the suggestion covers all changed blocks plus a small margin; it
+   can be adjusted before confirming.
+5. **Until confirmed** it is only a suggestion: no protection from the sync.
+   As a safety net, chunks of an open suggestion are held back from the sync
+   for a while (e.g. 24 hours), so the build is not overwritten before
+   you decide. Ignored suggestions do not come back for the same area.
+
+**Done when:** Building something bigger on the mirror without a zone leads to
+a suggestion, and confirming it creates a working zone.
+
+Dropped: SFTP fallback for the sync and a website for the library.
 
 ## 9. Risks & open points
 
@@ -343,7 +455,9 @@ Optional, as needed.
 | Outgoing connection from survival to the mirror | ✅ settled | Works via the mirror's internal address (e.g. 172.18.0.x), not via the public IP. |
 | Chunk loaders on the mirror | 👀 watching | Permanently loaded chunks (forceload, portal loaders) are never applied. Turn loaders off on the mirror if needed. |
 | Litematica for 1.21.10 | ✅ settled | Runs for all players on 1.21.10. Auto-placement is built against exactly that version. |
-| Exact file format (DataVersion) | ❓ open | Look it up when building the writer for 1.21.10 and compare with real Litematica files. |
+| Exact file format (DataVersion) | ✅ settled | Litematica on 1.21.10 writes format version 7 with DataVersion 4556 (seen in the existing Syncmatica data). |
+| Replacing Syncmatica | 📋 planned | Import its placements once, run next to it until everyone has the client mod, then remove it. |
+| Litematica drops the `MirrorForge` tag when re-saving | 📋 planned | Client index keyed by file hash, coordinates also in the description. |
 | Sync overwrites creative builds | 📋 planned | Project zones are protected; loaded chunks are only applied after unloading. Until Phase 2, use `/mirror pause` on the mirror while building. |
 | World size | 📋 planned | One full clone at the start, deltas afterwards. |
 | Future Minecraft updates | 👀 watching | Both servers and all clients must be on the same version. Update the mods with every Minecraft update. |
