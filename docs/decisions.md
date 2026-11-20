@@ -2,6 +2,40 @@
 
 Newest entries first.
 
+## 2026-11-20 (plan update 3)
+
+- **Client mod name:** Mirrormatica. Server mods stay MirrorLink (survival)
+  and MirrorForge (mirror).
+- **`/library` menu:** opens a client menu with the tabs Library, Placements
+  (shared placements, the Syncmatica replacement) and My projects. Without the
+  client mod it prints a clickable chat list.
+
+## 2026-11-20 (plan update 2)
+
+- **Roadmap:** zone suggestions are now their own phase (6). SFTP fallback and
+  the library website are dropped.
+- **Syncmatica replacement:** the client mod also shares placements between all
+  players (Phase 3). Existing Syncmatica placements are imported; it runs next
+  to Syncmatica until that can be removed.
+- **Placement info storage:** no visible sidecar files. Coordinates, parts and
+  project go into an extra `MirrorForge` NBT tag inside the `.litematic`
+  (Litematica ignores it) and into the description. The client keeps a backup
+  index in `config/mirrorforge/` keyed by file hash, because Litematica drops
+  unknown tags when it re-saves a file. Files go to `schematics/MirrorForge/`.
+- **File format:** Litematica on 1.21.10 uses format version 7, DataVersion
+  4556 (read from the Syncmatica data on survival).
+
+## 2026-11-20 (plan update)
+
+- **Phase 0** is done.
+- **Sub-schematics:** zones can be split into named parts with a build order.
+  Parts become regions in one `.litematic` (optionally one file per part).
+  Planned for Phase 2 (export) and Phase 3 (placement).
+- **Auto-placement everywhere:** delta exports (Phase 4) and library downloads
+  (Phase 5) use the same sidecar file, so the client places them automatically.
+- **Zone suggestions** (Phase 6) are based on player block changes on the
+  mirror, grouped per section; sync writes do not count.
+
 ## 2026-11-20 (Phase 1 on Kinetic, release 0.1.0)
 
 - **Mirror set up:** the complete survival server backup was uploaded via SFTP
