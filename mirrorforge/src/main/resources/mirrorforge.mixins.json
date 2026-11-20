@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"package": "de.hauke.mirrorforge.mirror.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"server": [
+		"ChunkMapAccessor",
+		"EntityStorageAccessor",
+		"PersistentEntitySectionManagerAccessor",
+		"ServerLevelAccessor"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

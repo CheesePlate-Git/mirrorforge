@@ -23,3 +23,7 @@ Thumbs.db
 # Local secrets (sync token etc.)
 *.local.json
 secrets/
+
+# Loom dev run directories per module
+*/run/
+*/build/

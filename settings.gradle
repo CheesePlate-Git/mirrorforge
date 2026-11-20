@@ -1,0 +1,19 @@
+pluginManagement {
+	repositories {
+		maven {
+			name = 'Fabric'
+			url = 'https://maven.fabricmc.net/'
+		}
+		mavenCentral()
+		gradlePluginPortal()
+	}
+}
+
+rootProject.name = 'mirrorforge-root'
+
+// core: shared protocol code without Minecraft dependencies
+include 'core'
+// mirrorlink: server mod for the survival server (sends changed chunks)
+include 'mirrorlink'
+// mirrorforge: server mod for the creative mirror (receives and applies chunks)
+include 'mirrorforge'

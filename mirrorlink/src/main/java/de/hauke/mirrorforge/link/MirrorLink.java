@@ -1,0 +1,186 @@
+package de.hauke.mirrorforge.link;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.context.CommandContext;
+import de.hauke.mirrorforge.core.Crypto;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import net.fabricmc.api.DedicatedServerModInitializer;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.ChatFormatting;
+import net.minecraft.SharedConstants;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.storage.LevelResource;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Survival side: collects changed chunks and sends them to the mirror. */
+public final class MirrorLink implements DedicatedServerModInitializer {
+	private static final Logger LOGGER = LoggerFactory.getLogger("MirrorLink");
+	/** How often the outbox is written to disk. A timer, not ticks: an empty server pauses ticking. */
+	private static final long OUTBOX_SAVE_INTERVAL_S = 30;
+
+	private static Outbox outbox;
+	private static LinkClient client;
+	private static String setupProblem;
+	private static ScheduledExecutorService timer;
+
+	@Override
+	public void onInitializeServer() {
+		ServerLifecycleEvents.SERVER_STARTING.register(MirrorLink::onStarting);
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> startClient());
+		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+			if (timer != null) {
+				timer.shutdownNow();
+			}
+			stopClient();
+		});
+		// Saves happen during shutdown after SERVER_STOPPING, so the outbox is written last.
+		ServerLifecycleEvents.SERVER_STOPPED.register(server -> saveOutbox());
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> registerCommands(dispatcher));
+	}
+
+	private static void onStarting(MinecraftServer server) {
+		Path file = server.getWorldPath(LevelResource.ROOT).resolve("mirrorlink").resolve("outbox.txt");
+		outbox = Outbox.load(file);
+		ChangeTracker.setOutbox(outbox);
+		if (outbox.size() > 0) {
+			LOGGER.info("{} changed chunks from the last run are still waiting for the mirror", outbox.size());
+		}
+		timer = Executors.newSingleThreadScheduledExecutor(r -> {
+			Thread t = new Thread(r, "MirrorLink-Timer");
+			t.setDaemon(true);
+			return t;
+		});
+		timer.scheduleWithFixedDelay(MirrorLink::saveOutbox, OUTBOX_SAVE_INTERVAL_S, OUTBOX_SAVE_INTERVAL_S, TimeUnit.SECONDS);
+	}
+
+	private static void startClient() {
+		Path configFile = FabricLoader.getInstance().getConfigDir().resolve("mirrorlink.json");
+		LinkConfig config;
+		try {
+			config = LinkConfig.loadOrCreate(configFile);
+		} catch (IOException | RuntimeException e) {
+			setupProblem = "config/mirrorlink.json could not be read: " + e.getMessage();
+			LOGGER.error(setupProblem);
+			return;
+		}
+		if (!config.enabled) {
+			setupProblem = "disabled in config/mirrorlink.json";
+			LOGGER.info("MirrorLink is disabled in config. Changes are still collected.");
+			return;
+		}
+		if (!config.isComplete()) {
+			setupProblem = "config/mirrorlink.json needs host, port and secret";
+			LOGGER.warn("MirrorLink is not set up yet. Fill in host, port and secret in {}. Changes are collected until then.", configFile);
+			return;
+		}
+		byte[] secret;
+		try {
+			secret = Crypto.decodeSecret(config.secret);
+		} catch (IllegalArgumentException e) {
+			setupProblem = "secret in config/mirrorlink.json is invalid: " + e.getMessage();
+			LOGGER.error(setupProblem);
+			return;
+		}
+		setupProblem = null;
+		int dataVersion = SharedConstants.getCurrentVersion().dataVersion().version();
+		client = new LinkClient(config.host.trim(), config.port, secret, dataVersion, outbox);
+		client.start();
+		LOGGER.info("MirrorLink started, sending changes to {}", client.target());
+	}
+
+	private static void stopClient() {
+		if (client != null) {
+			client.stop();
+		}
+	}
+
+	private static void saveOutbox() {
+		if (outbox != null) {
+			outbox.save(client != null ? client.inFlightKeys() : java.util.List.of());
+		}
+	}
+
+	// ------------------------------------------------------------------ commands
+
+	private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+		dispatcher.register(Commands.literal("mirror")
+			.requires(source -> source.hasPermission(3))
+			.then(Commands.literal("status").executes(MirrorLink::status))
+			.then(Commands.literal("sync").executes(MirrorLink::sync))
+			.then(Commands.literal("pause").executes(ctx -> setPaused(ctx, true)))
+			.then(Commands.literal("resume").executes(ctx -> setPaused(ctx, false))));
+	}
+
+	private static int status(CommandContext<CommandSourceStack> ctx) {
+		CommandSourceStack source = ctx.getSource();
+		int pending = outbox != null ? outbox.size() : 0;
+		if (client == null) {
+			source.sendSuccess(() -> Component.literal("MirrorLink: not running (" + setupProblem + ")").withStyle(ChatFormatting.YELLOW), false);
+			source.sendSuccess(() -> Component.literal("Waiting chunks: " + pending), false);
+			return 0;
+		}
+		LinkClient.State state = client.state();
+		ChatFormatting color = switch (state) {
+			case CONNECTED -> ChatFormatting.GREEN;
+			case REFUSED -> ChatFormatting.RED;
+			default -> ChatFormatting.YELLOW;
+		};
+		source.sendSuccess(() -> Component.literal("MirrorLink → " + client.target() + ": ").append(Component.literal(state.label).withStyle(color)), false);
+		if (state == LinkClient.State.CONNECTED) {
+			long since = client.connectedSince();
+			long rtt = client.roundTripMs();
+			source.sendSuccess(() -> Component.literal("Connected for " + formatAge(since) + (rtt >= 0 ? ", ping " + rtt + " ms" : "")), false);
+		} else if (!client.lastError().isEmpty()) {
+			source.sendSuccess(() -> Component.literal("Last error: " + client.lastError()).withStyle(ChatFormatting.GRAY), false);
+		}
+		long lastConfirm = client.lastConfirmAt();
+		source.sendSuccess(() -> Component.literal("Waiting chunks: " + pending + " (+" + client.inFlightCount() + " in transit)"), false);
+		source.sendSuccess(() -> Component.literal("Sent since start: " + client.sentTotal() + ", confirmed: " + client.confirmedTotal()
+			+ (lastConfirm > 0 ? ", last " + formatAge(lastConfirm) + " ago" : "")), false);
+		return 1;
+	}
+
+	private static int sync(CommandContext<CommandSourceStack> ctx) {
+		MinecraftServer server = ctx.getSource().getServer();
+		// Same as an autosave: every unsaved chunk is written, and each write lands in the outbox.
+		server.saveEverything(true, false, false);
+		int pending = outbox != null ? outbox.size() : 0;
+		ctx.getSource().sendSuccess(() -> Component.literal("Saved the world. Changed chunks are on their way to the mirror ("
+			+ pending + " still waiting). Check with /mirror status."), true);
+		return 1;
+	}
+
+	private static int setPaused(CommandContext<CommandSourceStack> ctx, boolean paused) {
+		if (client == null) {
+			ctx.getSource().sendFailure(Component.literal("MirrorLink is not running (" + setupProblem + ")"));
+			return 0;
+		}
+		client.setPaused(paused);
+		ctx.getSource().sendSuccess(() -> Component.literal(paused
+			? "Sync paused. Changes are still collected and sent after /mirror resume."
+			: "Sync resumed."), true);
+		return 1;
+	}
+
+	static String formatAge(long epochMs) {
+		Duration d = Duration.ofMillis(Math.max(0, System.currentTimeMillis() - epochMs));
+		if (d.toHours() > 0) {
+			return d.toHours() + " h " + d.toMinutesPart() + " min";
+		}
+		if (d.toMinutes() > 0) {
+			return d.toMinutes() + " min " + d.toSecondsPart() + " s";
+		}
+		return d.toSeconds() + " s";
+	}
+}
