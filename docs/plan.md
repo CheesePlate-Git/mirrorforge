@@ -1,363 +1,353 @@
-# MirrorForge – Projektplan
+# MirrorForge – Project plan
 
-Ein Creative-Spiegel des Survival-Servers zum Testen. Builds werden automatisch
-als Litematic gespeichert, liegen auf Survival schon an der richtigen Position
-und lassen sich mit anderen Spielern teilen.
+A creative mirror of the survival server for testing. Builds are saved
+automatically as Litematica schematics, already placed at the right position on
+survival, and can be shared with other players.
 
-> Stand: 18.11.2026 · Entwurf · noch kein Code
+> Status: 2026-11-20 · Phase 1 (chunk sync) released as 0.1.0, running on Kinetic
 
-## Rahmenbedingungen
+## Constraints
 
 | | |
 |---|---|
-| **Version** | Minecraft 1.21.10, Fabric auf beiden Servern |
-| **Hosting** | Kinetic Hosting, 8-GB-Plan gesplittet: Survival 6 GB / 400 % CPU / ~38,6 GB, Mirror 2 GB / 200 % CPU / 20 GB |
-| **Weltgröße** | ca. 10 GB, deshalb Deltas statt Voll-Kopien |
-| **Zusatz-Port** | funktioniert (Nummer wird zufällig vergeben) |
-| **Client-Mod** | erlaubt, wird für Platzieren und Teilen genutzt |
+| **Version** | Minecraft 1.21.10, Fabric on both servers |
+| **Hosting** | Kinetic Hosting, 8 GB plan split: survival 6 GB / 400 % CPU / ~38.6 GB, mirror 2 GB / 200 % CPU / 20 GB |
+| **World size** | about 10 GB, so deltas instead of full copies |
+| **Extra port** | works (the number is assigned randomly) |
+| **Client mod** | allowed, used for placement and sharing |
 
-## Inhalt
+## Contents
 
-1. [Überblick](#1-überblick)
-2. [Architektur](#2-architektur)
-3. [Baustein 1: Mirror & Sync](#3-baustein-1-mirror--sync)
-4. [Baustein 2: Automatische Litematics](#4-baustein-2-automatische-litematics)
-5. [Baustein 3: Teilen](#5-baustein-3-teilen)
-6. [Befehle](#6-befehle)
-7. [Code-Struktur](#7-code-struktur)
+1. [Overview](#1-overview)
+2. [Architecture](#2-architecture)
+3. [Part 1: Mirror & sync](#3-part-1-mirror--sync)
+4. [Part 2: Automatic schematics](#4-part-2-automatic-schematics)
+5. [Part 3: Sharing](#5-part-3-sharing)
+6. [Commands](#6-commands)
+7. [Code layout](#7-code-layout)
 8. [Roadmap](#8-roadmap)
-9. [Risiken & offene Punkte](#9-risiken--offene-punkte)
+9. [Risks & open points](#9-risks--open-points)
 
 ---
 
-## 1. Überblick
+## 1. Overview
 
-Das Projekt besteht aus drei Bausteinen, die aufeinander aufbauen:
+The project has three parts that build on each other:
 
-1. **Mirror & Sync:** Ein zweiter Server enthält eine Kopie der Survival-Welt im
-   Creative-Modus. Änderungen auf Survival kommen laufend nach, aber nie in die
-   andere Richtung.
-2. **Automatische Litematics:** Was du auf dem Mirror baust, wird als
-   `.litematic` gespeichert, zusammen mit den Welt-Koordinaten. Weil der Mirror
-   dieselben Koordinaten hat wie Survival, liegt die Schematic auf Survival
-   sofort an der richtigen Stelle.
-3. **Teilen:** Fertige Builds landen in einer Bibliothek. Mitspieler können sie
-   im Spiel durchsuchen und laden, auf beiden Servern.
+1. **Mirror & sync:** A second server holds a copy of the survival world in
+   creative mode. Changes on survival keep flowing over, never the other way.
+2. **Automatic schematics:** What you build on the mirror is saved as a
+   `.litematic`, together with its world coordinates. Since the mirror has the
+   same coordinates as survival, the schematic lands in the right spot on
+   survival right away.
+3. **Sharing:** Finished builds go into a library. Other players can browse and
+   download them in game, on both servers.
 
-Alle Texte, die Spieler sehen (Befehle, Menüs, Meldungen), sind auf Englisch.
+All text players see (commands, menus, messages) is in English.
 
-## 2. Architektur
+## 2. Architecture
 
-Es gibt drei Mods und eine Bibliothek, die auf dem Mirror liegt.
+There are three mods and a library that lives on the mirror.
 
 ```mermaid
 flowchart LR
-    subgraph S["Kinetic-Split · Survival · 6 GB"]
-        ML["MirrorLink (Server-Mod)<br/>merkt sich geänderte Chunks<br/>schickt sie an den Mirror<br/>reicht die Bibliothek weiter"]
+    subgraph S["Kinetic split · Survival · 6 GB"]
+        ML["MirrorLink (server mod)<br/>tracks changed chunks<br/>sends them to the mirror<br/>relays the library"]
     end
-    subgraph M["Kinetic-Split · Mirror (Creative) · 2 GB"]
-        MF["MirrorForge (Server-Mod)<br/>übernimmt Chunks<br/>Projekt-Zonen, Litematic-Export<br/>speichert die Bibliothek"]
+    subgraph M["Kinetic split · Mirror (creative) · 2 GB"]
+        MF["MirrorForge (server mod)<br/>applies chunks<br/>project zones, schematic export<br/>stores the library"]
     end
-    C["MirrorForge Client (Client-Mod)<br/>Bibliothek, Download<br/>Auto-Platzierung in Litematica"]
+    C["MirrorForge Client (client mod)<br/>library, download<br/>auto-placement in Litematica"]
 
-    ML -- "Chunks über Zusatz-Port" --> MF
-    MF -- "Bibliothek" --> ML
+    ML -- "chunks over the extra port" --> MF
+    MF -- "library" --> ML
     C --- ML
     C --- MF
 ```
 
-Die Client-Mod kann später ein Modul der All-in-one-Client-Mod werden.
+The client mod may later become a module of the all-in-one client mod.
 
-> **Grundregel:** Daten fließen nur von Survival zum Mirror. MirrorLink hat
-> keine Funktion, die auf Survival Blöcke ändert. Ein Fehler auf dem Mirror
-> kann die Survival-Welt also nicht beschädigen.
+> **Ground rule:** Data only flows from survival to the mirror. MirrorLink has
+> no feature that changes blocks on survival, so a bug on the mirror cannot
+> damage the survival world.
 
-### Server-Split (8 GB)
+### Server split (8 GB)
 
-Statt einen zweiten Plan zu kaufen, wird der vorhandene 8-GB-Plan bei Kinetic in
-zwei Server gesplittet. Survival bekommt den Großteil, weil dort weiterhin große
-Farmen laufen sollen.
+Instead of buying a second plan, the existing 8 GB plan at Kinetic is split into
+two servers. Survival gets most of it, because large farms keep running there.
 
-Beim Split lassen sich RAM, CPU (600 % = 6 Kerne) und Speicherplatz (60 GB)
-aufteilen.
+The split can divide RAM, CPU (600 % = 6 cores) and disk space (60 GB).
 
-| Server | RAM gesamt | Minecraft can use | Available to Java | CPU | Speicher |
+| Server | Total RAM | Minecraft can use | Available to Java | CPU | Disk |
 |---|---|---|---|---|---|
-| **Survival** („GulaschFriteuse“) | 6 GB | **5 GB** | 1 GB | **400 %** | **~38,6 GB** |
-| **Mirror** („Mirror CMP“) | 2 GB | **1,5 GB** | 0,5 GB | 200 % | 20 GB |
+| **Survival** ("GulaschFriteuse") | 6 GB | **5 GB** | 1 GB | **400 %** | **~38.6 GB** |
+| **Mirror** ("Mirror CMP") | 2 GB | **1.5 GB** | 0.5 GB | 200 % | 20 GB |
 
-So ist es im Panel eingestellt (Stand 18.11.2026), beide Server mit Aikar-Flags
-aus dem Flag Builder. Geplant waren 450/150 % CPU und 35/25 GB, die tatsächliche
-Aufteilung passt aber auch: 20 GB reichen für den Mirror, wenn der erste Klon
-nicht als Archiv und entpackt gleichzeitig dort liegt.
+This is how the panel is set up (as of 2026-11-18), both servers with Aikar's
+flags from the Flag Builder. The plan was 450/150 % CPU and 35/25 GB, but the
+actual split works too: 20 GB is enough for the mirror as long as the first
+clone does not sit there as archive and unpacked at the same time.
 
-- **CPU:** Farmen brauchen vor allem CPU. Minecraft rechnet die Spielwelt auf
-  einem Kern, die übrigen Kerne braucht es für Chunk-Laden, Garbage Collector,
-  Netzwerk und das Komprimieren von MirrorLink. Der Mirror kommt mit 1,5 Kernen
-  aus, solange dort wenige Spieler bauen.
-- **Speicher Survival:** 10 GB Welt plus Platz zum Wachsen, für Logs und lokale
-  Backups.
-- **Speicher Mirror:** 10 GB geklonte Welt. Beim ersten Klon liegen kurz das
-  Backup-Archiv und die entpackte Welt gleichzeitig dort, also etwa 15–20 GB.
-  Die Basis und die Bibliothek sind klein.
+- **CPU:** Farms mostly need CPU. Minecraft runs the game world on one core;
+  the other cores handle chunk loading, the garbage collector, networking and
+  MirrorLink's compression. The mirror gets by with 1.5 cores as long as only a
+  few players build there.
+- **Survival disk:** 10 GB world plus room to grow, logs and local backups.
+- **Mirror disk:** 10 GB cloned world. During the first clone the backup archive
+  and the unpacked world briefly coexist, so about 15–20 GB. The base and the
+  library are small.
 
-- **Minecraft can use** ist der Java-Heap: Chunks, Entities, Farmen. Ist er zu
-  klein, laggt der Server oder meldet „OutOfMemoryError“.
-- **Available to Java** ist der Puffer für Java selbst (Threads, Netzwerk,
-  Garbage Collector). Ist er zu klein, beendet der Host den Server ohne
-  Fehlermeldung.
-- Survival bekommt damit 5 GB statt bisher 2 GB für Minecraft. Farmen brauchen
-  vor allem CPU, mehr RAM hilft bei Lag dann kaum noch.
-- Der Mirror läuft mit `view-distance` 6–8 und `simulation-distance` 4–6. Für
-  längere Raten-Tests großer Farmen kann man kurz auf 5/3 umverteilen.
-- Beide Server laufen sehr wahrscheinlich auf derselben Maschine. Das macht den
-  Sync schnell.
-- Startparameter: auf beiden Servern die Aikar-Flags aktivieren. Auf Survival
-  zusätzlich Lithium (schnellere Spiellogik, Farmen bleiben wie in Vanilla) und
-  FerriteCore (spart RAM).
+- **Minecraft can use** is the Java heap: chunks, entities, farms. If it is too
+  small, the server lags or reports "OutOfMemoryError".
+- **Available to Java** is headroom for Java itself (threads, networking,
+  garbage collector). If it is too small, the host kills the server without an
+  error message.
+- Survival now gets 5 GB for Minecraft instead of 2 GB. Beyond that, farms
+  mostly need CPU; more RAM barely helps with lag.
+- The mirror runs with `view-distance` 6–8 and `simulation-distance` 4–6. For
+  longer rate tests of big farms the split can be shifted to 5/3 for a while.
+- Both servers run on the same machine (confirmed). That makes the sync fast.
+- Startup flags: Aikar's flags on both servers. On survival also Lithium
+  (faster game logic, farms behave like vanilla) and FerriteCore (saves RAM).
 
-| Anzeichen | Ursache | Lösung |
+| Symptom | Cause | Fix |
 |---|---|---|
-| Server stürzt ohne Meldung ab („killed“) | Puffer zu klein | 0,25 GB von „Minecraft can use“ zu „Available to Java“ verschieben |
-| „OutOfMemoryError“ oder lange Lag-Spitzen | Heap zu klein | Mirror: View-Distance senken. Survival: Split auf 6,5/1,5 ändern |
+| Server dies without a message ("killed") | Headroom too small | Move 0.25 GB from "Minecraft can use" to "Available to Java" |
+| "OutOfMemoryError" or long lag spikes | Heap too small | Mirror: lower the view distance. Survival: change the split to 6.5/1.5 |
 
-## 3. Baustein 1: Mirror & Sync
+## 3. Part 1: Mirror & sync
 
-### Erster Klon
+### First clone
 
-- Ein Backup der Survival-Welt aus dem Kinetic-Panel herunterladen und auf den
-  Mirror hochladen (einmalig ca. 10 GB).
-- Der Mirror nutzt denselben Seed und alle drei Dimensionen.
-- Beim Klonen merkt sich MirrorForge den Ausgangszustand als **Basis**. Die
-  braucht später der Delta-Export.
+- Download a backup of the survival server from the Kinetic panel and upload it
+  to the mirror (about 10 GB, once). The web upload is limited to 5 GB, so use
+  SFTP.
+- The mirror uses the same seed and all three dimensions.
+- When cloning, MirrorForge records the starting state as the **base**. The
+  delta export needs it later.
 
-### Laufender Sync über den Zusatz-Port
+### Ongoing sync over the extra port
 
-1. Im Kinetic-Panel des Mirrors einen Zusatz-Port öffnen und die Nummer in
-   beide Configs eintragen.
-2. MirrorLink auf Survival baut die Verbindung von sich aus auf. Survival
-   braucht dafür keinen eigenen Port.
-3. Wenn Minecraft auf Survival einen Chunk speichert, nimmt MirrorLink genau
-   diese Daten und schickt sie komprimiert an den Mirror. Es wird nur
-   übertragen, was sich wirklich geändert hat. Das Komprimieren läuft in einem
-   eigenen Thread, damit die Farmen nicht laggen.
-4. Ist der Mirror gerade nicht erreichbar, sammelt MirrorLink die geänderten
-   Chunks und schickt sie später nach.
+1. Open an extra port in the mirror's Kinetic panel and put the number into both
+   configs.
+2. MirrorLink on survival opens the connection itself, so survival needs no port
+   of its own.
+3. Whenever Minecraft saves a chunk on survival, MirrorLink takes exactly that
+   data and sends it compressed to the mirror. Only what actually changed is
+   sent. Compression runs on its own thread so farms do not lag.
+4. If the mirror is unreachable, MirrorLink collects the changed chunks and
+   sends them later.
 
-**Wann synchronisiert wird** (einstellbar): fast live bei jedem Speichern, nach
-Zeitplan (z. B. stündlich) oder nur per Befehl.
+**When it syncs** (configurable): almost live on every save, on a schedule
+(e.g. hourly), or only on command.
 
-### Sicherheit der Verbindung
+### Connection security
 
-- Beide Configs enthalten einen gemeinsamen geheimen Schlüssel, und jede
-  Nachricht wird damit signiert.
-- Wer den offenen Port findet, aber den Schlüssel nicht kennt, wird abgewiesen.
-- Der Mirror nimmt nur Chunk-Daten an und kann Survival keine Befehle schicken.
+- Both configs share a secret key, and every message is signed with it.
+- Anyone who finds the open port but does not know the key is rejected.
+- The mirror only accepts chunk data and cannot send commands to survival.
 
-### Regeln beim Übernehmen
+### Rules for applying
 
-| Situation auf dem Mirror | Was passiert mit dem neuen Chunk |
+| Situation on the mirror | What happens to the incoming chunk |
 |---|---|
-| Normaler Chunk, nicht geladen | Wird direkt in die Welt geschrieben. |
-| Ein Spieler steht gerade dort | Wartet, bis der Chunk entladen ist, dann wird er übernommen. |
-| Chunk liegt in einer Projekt-Zone | Wird **nicht** in die Welt geschrieben, damit dein Build bleibt. Nur die Basis wird aktualisiert. |
+| Normal chunk, not loaded | Written straight into the world. |
+| A player is standing there | Waits until the chunk is unloaded, then it is applied. |
+| Chunk lies in a project zone | **Not** written into the world, so your build stays. Only the base is updated. |
 
-### Creative-Profil des Mirrors
+### Creative profile of the mirror
 
-- Gamemode Creative für alle, eigene Whitelist und OP-Liste.
-- Gamerules zum Testen: kein Mob-Spawn, fester Tag, kein Wetter (jeweils
-  abschaltbar).
-- Spieler-Inventare von Survival werden nicht übernommen.
-- Ressourcen: wenige Spieler, keine Mobs, deshalb reichen die 2 GB aus dem
-  Split.
-- Wenn keiner baut, kann der Mirror gestoppt werden. Survival sammelt die
-  geänderten Chunks und schickt sie nach, sobald der Mirror wieder läuft.
+- Creative mode for everyone, its own whitelist and op list.
+- Game rules for testing: no mob spawning, fixed daytime, no weather (each can
+  be turned off).
+- Player inventories from survival are not copied.
+- Resources: few players, no mobs, so the 2 GB from the split are enough.
+- When nobody is building, the mirror can be stopped. Survival collects the
+  changed chunks and sends them once the mirror is back.
 
-> **Fallback:** Falls die direkte Verbindung einmal nicht geht, kann der Mirror
-> geänderte Region-Dateien auch per SFTP von Survival holen. Das ist gröber
-> (ganze Region-Dateien statt einzelner Chunks), kommt aber ohne Port aus. Es
-> ist als spätere Option geplant und wird nicht zuerst gebaut.
+> **Fallback:** If the direct connection ever fails, the mirror can also fetch
+> changed region files from survival over SFTP. That is coarser (whole region
+> files instead of single chunks) but needs no port. It is planned as a later
+> option and not built first.
 
-## 4. Baustein 2: Automatische Litematics
+## 4. Part 2: Automatic schematics
 
-### Projekt-Zonen
+### Project zones
 
-- Du legst eine Zone an, z. B. mit `/project create iron-farm` und zwei Ecken
-  (per Wand-Item oder Befehl).
-- Eine Zone ist zugleich ein Schutzbereich: Der Sync überschreibt dort nichts.
-- Später optional: Die Mod schlägt Zonen selbst vor, wenn sich an einer Stelle
-  viele Block-Änderungen häufen. Ein Vorschlag wird erst durch Bestätigung zur
-  Zone.
+- You create a zone, e.g. with `/project create iron-farm` and two corners (via
+  a wand item or a command).
+- A zone is also a protected area: the sync does not overwrite anything there.
+- Later, optionally: the mod suggests zones by itself where many block changes
+  pile up. A suggestion only becomes a zone once confirmed.
 
 ### Export
 
-- Ein eigener Writer erzeugt echte `.litematic`-Dateien im Format, das
-  Litematica für 1.21.10 erwartet.
-- Inhalt: Blöcke, optional Block-Entities (Truhen, Schilder,
-  Spawner-Einstellungen) und Entities (Item-Frames, Rüstungsständer).
-- Wann exportiert wird: per Befehl, automatisch in festen Abständen oder beim
-  Verlassen der Zone.
-- Jeder Export wird eine neue Version (`v1`, `v2`, …), ältere Stände bleiben
-  abrufbar.
+- A custom writer produces real `.litematic` files in the format Litematica
+  expects for 1.21.10.
+- Content: blocks, optionally block entities (chests, signs, spawner settings)
+  and entities (item frames, armor stands).
+- When to export: on command, automatically at fixed intervals, or when leaving
+  the zone.
+- Every export becomes a new version (`v1`, `v2`, …); older states stay
+  available.
 
-### Richtige Position auf Survival
+### Correct position on survival
 
-Eine Litematic-Datei speichert nicht, wo in der Welt sie hingehört. Deshalb gibt
-es zwei Teile:
+A Litematica file does not store where in the world it belongs. So there are two
+parts:
 
-- **Begleitdatei** zu jedem Export mit Welt, Dimension, Ursprungs-Koordinaten
-  (z. B. `X 1024 · Y 64 · Z −512`), Größe, Autor und Version. Die Koordinaten
-  stehen zusätzlich in der Beschreibung der Schematic.
-- Die **Client-Mod** liest das und legt in Litematica automatisch die
-  Platzierung genau dort an. Du lädst den Build, und er steht auf Survival schon
-  an der richtigen Stelle.
-- Ohne Client-Mod zeigt der Chat die Koordinaten an, und man setzt die
-  Platzierung von Hand.
+- A **sidecar file** for every export with world, dimension, origin
+  coordinates (e.g. `X 1024 · Y 64 · Z −512`), size, author and version. The
+  coordinates are also put into the schematic's description.
+- The **client mod** reads it and automatically creates the placement at
+  exactly that spot in Litematica. You load the build, and it already sits at
+  the right place on survival.
+- Without the client mod, the chat shows the coordinates and you place it by
+  hand.
 
-### Delta-Export
+### Delta export
 
-Normalerweise landet alles in der Zone in der Schematic, auch Gras, Stein und
-Bäume, die schon vorher da waren. Der Delta-Export vergleicht jeden Block mit
-der Basis von Survival und nimmt nur Unterschiede auf.
+Normally everything inside the zone ends up in the schematic, including grass,
+stone and trees that were already there. The delta export compares every block
+with the survival base and only includes differences.
 
-| Block in der Zone | Im Delta-Export? |
+| Block in the zone | In the delta export? |
 |---|---|
-| Gleich wie auf Survival | Nein, bleibt leer |
-| Neu gesetzt oder ersetzt | Ja |
-| Abgebaut (vorher Stein, jetzt Luft) | Ja, als „hier muss Luft hin“ (abschaltbar) |
+| Same as on survival | No, stays empty |
+| Newly placed or replaced | Yes |
+| Removed (was stone, now air) | Yes, as "air goes here" (can be turned off) |
 
-Ergebnis: Die Materialliste zeigt nur, was du wirklich besorgen musst.
-Litematica zeigt auf Survival nur, was noch zu tun ist, und die Dateien sind
-kleiner.
+Result: the material list only shows what you really need to gather. On
+survival, Litematica only shows what is left to do, and files are smaller.
 
-**Beispiel:** Du baust eine Farm in einen Hügel und gräbst dafür einen Teil weg.
-Der normale Export enthält den ganzen Hügel, der Delta-Export nur die Farm und
-die Stellen, die ausgegraben werden müssen.
+**Example:** You build a farm into a hill and dig part of it away. The normal
+export contains the whole hill; the delta export only the farm and the spots
+that need to be dug out.
 
-Weil der Sync die Basis auch in Projekt-Zonen aktuell hält, stimmt der Vergleich
-auch dann, wenn auf Survival inzwischen jemand in der Nähe gebaut hat.
+Because the sync keeps the base up to date inside project zones too, the
+comparison stays correct even if someone has built nearby on survival in the
+meantime.
 
-## 5. Baustein 3: Teilen
+## 5. Part 3: Sharing
 
-- **Speicherort:** Die Bibliothek liegt auf dem Mirror. MirrorLink reicht sie
-  über dieselbe Verbindung an Survival weiter, also kommst du von beiden Servern
-  aus dran.
-- **Einträge:** Name, Autor, Beschreibung, Tags, Größe, Materialliste,
-  Vorschaubild, Version und Koordinaten.
-- **Sichtbarkeit:** private, bestimmte Spieler oder Gruppen, oder public.
-- **Herunterladen:** Die Client-Mod lädt die Datei in Stücken über einen
-  Fabric-Netzwerkkanal direkt in den Litematica-Ordner und platziert sie an der
-  richtigen Stelle.
-- **Grenzen:** Maximale Größe pro Datei und Speicherplatz pro Spieler. Admins
-  können Einträge ausblenden oder löschen.
-- **Später optional:** Eine kleine Webseite mit Download-Links für Leute ohne
-  Client-Mod.
+- **Storage:** The library lives on the mirror. MirrorLink relays it to survival
+  over the same connection, so you can reach it from both servers.
+- **Entries:** name, author, description, tags, size, material list, preview
+  image, version and coordinates.
+- **Visibility:** private, specific players or groups, or public.
+- **Download:** The client mod downloads the file in pieces over a Fabric
+  network channel straight into the Litematica folder and places it at the
+  right spot.
+- **Limits:** maximum size per file and storage per player. Admins can hide or
+  delete entries.
+- **Later, optionally:** a small website with download links for people without
+  the client mod.
 
-## 6. Befehle
+## 6. Commands
 
-Erster Entwurf, die Namen können sich noch ändern.
+First draft; names may still change.
 
-| Befehl | Server | Was er macht |
+| Command | Server | What it does |
 |---|---|---|
-| `/mirror status` | beide | Verbindung, letzter Sync, wartende Chunks |
-| `/mirror sync` | Survival | Sync sofort auslösen |
-| `/mirror pause` / `resume` | Survival | Sync anhalten oder fortsetzen |
-| `/project create <name>` | Mirror | Zone aus der aktuellen Auswahl anlegen |
-| `/project list` | Mirror | Eigene Zonen anzeigen |
-| `/project export <name> [--delta]` | Mirror | Litematic erzeugen, optional als Delta |
-| `/project delete <name>` | Mirror | Zone entfernen (der Build bleibt stehen) |
-| `/share <name> <player\|group\|public>` | beide | Build freigeben |
-| `/unshare <name> [player]` | beide | Freigabe zurücknehmen |
-| `/library` | beide | Bibliothek öffnen (mit Client-Mod als Menü) |
+| `/mirror status` | both | Connection, last sync, waiting chunks |
+| `/mirror sync` | survival | Trigger a sync now |
+| `/mirror pause` / `resume` | both | Pause or resume sending (survival) or applying (mirror) |
+| `/project create <name>` | mirror | Create a zone from the current selection |
+| `/project list` | mirror | Show your zones |
+| `/project export <name> [--delta]` | mirror | Create a schematic, optionally as a delta |
+| `/project delete <name>` | mirror | Remove a zone (the build stays) |
+| `/share <name> <player\|group\|public>` | both | Share a build |
+| `/unshare <name> [player]` | both | Revoke sharing |
+| `/library` | both | Open the library (as a menu with the client mod) |
 
-## 7. Code-Struktur
+## 7. Code layout
 
-Ein Gradle-Projekt in Java mit mehreren Modulen, damit gemeinsamer Code nur
-einmal existiert:
+One Gradle project in Java with several modules, so shared code exists only
+once:
 
 ```
 mirrorforge/
-├─ core/            gemeinsam: Litematic-Writer, Block-Vergleich, Protokoll, Signatur
-├─ mirrorlink/      Server-Mod für Survival (Chunks erfassen und senden)
-├─ mirrorforge/     Server-Mod für den Mirror (empfangen, Zonen, Export, Bibliothek)
-└─ client/          Client-Mod (Bibliothek-Menü, Download, Auto-Platzierung)
+├─ core/            shared: protocol, signing (later: schematic writer, block diff)
+├─ mirrorlink/      server mod for survival (capture and send chunks)
+├─ mirrorforge/     server mod for the mirror (receive, zones, export, library)
+└─ client/          client mod (library menu, download, auto-placement) – not yet
 ```
 
 ## 8. Roadmap
 
-Jede Phase endet mit etwas, das man benutzen kann.
+Every phase ends with something usable.
 
-### Phase 0 – Mirror aufsetzen
-- ✅ 8-GB-Plan gesplittet: Survival 6 GB (5/1), 400 % CPU, ~38,6 GB; Mirror
-  2 GB (1,5/0,5), 200 % CPU, 20 GB; beide mit Aikar-Flags
-- Auf dem Mirror den Zusatz-Port öffnen
-- Erster Klon per Panel-Backup, Creative-Profil einrichten
+### Phase 0 – Set up the mirror
+- ✅ 8 GB plan split: survival 6 GB (5/1), 400 % CPU, ~38.6 GB; mirror 2 GB
+  (1.5/0.5), 200 % CPU, 20 GB; both with Aikar's flags
+- ✅ Extra port opened on the mirror
+- ✅ First clone from a panel backup (uploaded via SFTP)
+- Creative profile on the mirror (game mode, game rules)
 
-**Fertig, wenn:** Man auf dem Mirror in einer Kopie der Survival-Welt im
-Creative-Modus spielen kann.
+**Done when:** You can play in creative mode on the mirror in a copy of the
+survival world.
 
-### Phase 1 – Verbindung & Chunk-Sync
-- ✅ MirrorLink: geänderte Chunks und Entities erfassen, signiert senden, Outbox
-  übersteht Neustarts
-- ✅ MirrorForge: annehmen, Eingangskorb, nur in nicht geladene Chunks einspielen
+### Phase 1 – Connection & chunk sync
+- ✅ MirrorLink: capture changed chunks and entities, send them signed, outbox
+  survives restarts
+- ✅ MirrorForge: receive, inbox, apply only into unloaded chunks
 - ✅ `/mirror status`, `sync`, `pause`, `resume`
-- ✅ Lokal mit zwei Fabric-Servern getestet, Anleitung in
+- ✅ Tested locally with two Fabric servers, guide in
   [`setup-phase1.md`](setup-phase1.md)
-- ✅ Auf den echten Kinetic-Servern getestet. Verbindung über die interne
-  Adresse des Mirrors, weil die öffentliche IP zwischen den beiden Servern nicht geht
+- ✅ Tested on the real Kinetic servers. Connects via the mirror's internal
+  address, because the public IP does not work between the two servers
+- ✅ Released as 0.1.0
 
-**Fertig, wenn:** Ein Block, der auf Survival abgebaut wird, kurz danach auch
-auf dem Mirror fehlt.
+**Done when:** A block mined on survival is gone on the mirror shortly after.
 
-### Phase 2 – Projekt-Zonen & Export
-- Zonen anlegen, die als Schutz vor dem Sync dienen
-- Litematic-Writer plus Begleitdatei mit Koordinaten, Versionen
+### Phase 2 – Project zones & export
+- Create zones that protect against the sync
+- Schematic writer plus sidecar file with coordinates, versions
 
-**Fertig, wenn:** Eine exportierte Datei in Litematica lädt und dasselbe zeigt
-wie der Build auf dem Mirror.
+**Done when:** An exported file loads in Litematica and shows the same as the
+build on the mirror.
 
-### Phase 3 – Auto-Platzierung
-- Client-Mod liest die Begleitdatei und legt die Platzierung in Litematica an
+### Phase 3 – Auto-placement
+- Client mod reads the sidecar file and creates the placement in Litematica
 
-**Fertig, wenn:** Der Build auf Survival ohne Zutun an der richtigen Stelle
-erscheint.
+**Done when:** The build appears in the right spot on survival without any
+manual steps.
 
-### Phase 4 – Delta-Export
-- Vergleich mit der Basis, nur Unterschiede exportieren
-- Option für „hier muss Luft hin“
+### Phase 4 – Delta export
+- Compare with the base, export only differences
+- Option for "air goes here"
 
-**Fertig, wenn:** Die Materialliste nur die wirklich neuen Blöcke enthält.
+**Done when:** The material list only contains the really new blocks.
 
-### Phase 5 – Teilen
-- Bibliothek auf dem Mirror, Zugriff von beiden Servern
-- `/share`, `/library`, Menü in der Client-Mod, Rechte und Grenzen
+### Phase 5 – Sharing
+- Library on the mirror, access from both servers
+- `/share`, `/library`, menu in the client mod, permissions and limits
 
-**Fertig, wenn:** Ein Mitspieler deinen Build auf Survival findet, lädt und an
-der richtigen Stelle sieht.
+**Done when:** Another player finds your build on survival, downloads it and
+sees it in the right spot.
 
 ### Phase 6 – Extras
-- SFTP-Fallback für den Sync
-- Automatische Zonen-Vorschläge
-- Webseite für die Bibliothek
+- SFTP fallback for the sync
+- Automatic zone suggestions
+- Website for the library
 
-Optional, nach Bedarf.
+Optional, as needed.
 
-## 9. Risiken & offene Punkte
+## 9. Risks & open points
 
-| Punkt | Status | Was wir tun |
+| Point | Status | What we do |
 |---|---|---|
-| Zusatz-Port auf Kinetic | ✅ geklärt | Funktioniert. Die Nummer ist zufällig und kommt in die Config. |
-| Teilt der Split auch CPU und Speicherplatz? | ✅ geklärt | Ja: RAM, CPU (600 %) und 60 GB Speicher sind aufteilbar. Aufteilung siehe Server-Split. Der Mirror bremst Survival damit nicht. |
-| 2 GB auf dem Mirror sind knapp | 📋 eingeplant | Kleine View-Distance, keine Mobs. Für große Farm-Tests kurz auf 5/3 umverteilen. |
-| Ausgehende Verbindung von Survival zum Mirror | ✅ geklärt | Funktioniert über die interne Adresse des Mirrors (z. B. 172.18.0.x), nicht über die öffentliche IP. |
-| Chunk-Loader auf dem Mirror | 👀 beobachten | Dauerhaft geladene Chunks (Forceload, Portal-Loader) werden nie eingespielt. Bei Bedarf Loader auf dem Mirror abschalten. |
-| Litematica für 1.21.10 | ✅ geklärt | Läuft bei dir und deinen Freunden auf 1.21.10. Gegen genau diese Version wird die Auto-Platzierung gebaut. |
-| Genaues Dateiformat (DataVersion) | ❓ offen | Beim Bau des Writers für 1.21.10 nachsehen und mit echten Litematica-Dateien vergleichen. |
-| Sync überschreibt Creative-Builds | 📋 eingeplant | Projekt-Zonen sind geschützt, geladene Chunks werden erst nach dem Entladen übernommen. |
-| Größe der Welt | 📋 eingeplant | Nur ein Voll-Klon am Anfang, danach nur Deltas. |
-| Zukünftige Minecraft-Updates | 👀 beobachten | Beide Server und alle Clients müssen auf derselben Version sein. Mods bei jedem Update anpassen. |
+| Extra port on Kinetic | ✅ settled | Works. The number is random and goes into the config. |
+| Does the split also divide CPU and disk? | ✅ settled | Yes: RAM, CPU (600 %) and 60 GB disk can be divided. See server split. The mirror does not slow down survival. |
+| 2 GB on the mirror is tight | 📋 planned | Small view distance, no mobs. For big farm tests shift the split to 5/3 for a while. |
+| Outgoing connection from survival to the mirror | ✅ settled | Works via the mirror's internal address (e.g. 172.18.0.x), not via the public IP. |
+| Chunk loaders on the mirror | 👀 watching | Permanently loaded chunks (forceload, portal loaders) are never applied. Turn loaders off on the mirror if needed. |
+| Litematica for 1.21.10 | ✅ settled | Runs for all players on 1.21.10. Auto-placement is built against exactly that version. |
+| Exact file format (DataVersion) | ❓ open | Look it up when building the writer for 1.21.10 and compare with real Litematica files. |
+| Sync overwrites creative builds | 📋 planned | Project zones are protected; loaded chunks are only applied after unloading. Until Phase 2, use `/mirror pause` on the mirror while building. |
+| World size | 📋 planned | One full clone at the start, deltas afterwards. |
+| Future Minecraft updates | 👀 watching | Both servers and all clients must be on the same version. Update the mods with every Minecraft update. |
 
 ---
 
-MirrorForge ist ein Arbeitstitel. Programmiert wird erst nach deinem Okay,
-angefangen mit Phase 0 und der Test-Mod aus Phase 1.
+MirrorForge is a working title.
