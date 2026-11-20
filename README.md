@@ -4,7 +4,7 @@ Creative-Mirror eines Survival-Servers zum Testen. Builds werden automatisch als
 Litematic exportiert, liegen auf Survival direkt an der richtigen Position und
 lassen sich im Spiel mit anderen Spielern teilen.
 
-> Status: Phase 1 (Chunk-Sync) gebaut und lokal getestet. Einrichtung:
+> Status: Phase 1 (Chunk-Sync) läuft auf Kinetic. Einrichtung:
 > [`docs/setup-phase1.md`](docs/setup-phase1.md)
 >
 > Bauen: `./gradlew build` (braucht ein JDK 21)

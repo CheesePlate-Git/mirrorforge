@@ -74,14 +74,17 @@ Wenn das wichtig ist, mach das Backup nach der Installation einfach noch einmal.
 
    ```json
    {
-     "host": "144.76.92.72",
-     "port": 25601,
+     "host": "172.18.0.x",
+     "port": 25683,
      "secret": "derselbe Schlüssel wie in mirrorforge.json",
      "enabled": true
    }
    ```
 
-   - `host`: die IP des Mirrors aus dem Panel
+   - `host`: die **interne Adresse** des Mirrors. Sie steht auf dem Mirror unter
+     `/mirror status` („Internal addresses“) und beim Start im Log. Die öffentliche
+     IP aus dem Panel funktioniert auf Kinetic nicht, weil beide Server auf derselben
+     Maschine laufen und sich darüber nicht erreichen („Connect timed out“).
    - `port`: der zusätzliche Port aus „Mirror einrichten“, Schritt 3, **nicht** der Minecraft-Port
    - `secret`: aus `config/mirrorforge.json` auf dem Mirror kopieren
 3. Server neu starten. In der Konsole sollte stehen:
@@ -127,4 +130,5 @@ Lokal mit zwei echten Fabric-Servern (1.21.10, Fabric API 0.138.4):
 - Falscher Schlüssel, falsche Minecraft-Version, manipulierte Nachrichten und ein
   fremder Dienst auf dem Port werden abgewiesen (Unit-Tests).
 
-Noch nicht getestet: der echte Weg zwischen den beiden Kinetic-Servern.
+Auf Kinetic (2026-11-20): Die Verbindung zwischen GulaschFriteuse und Mirror CMP
+läuft über die interne Adresse, Chunks kommen an und werden eingespielt.

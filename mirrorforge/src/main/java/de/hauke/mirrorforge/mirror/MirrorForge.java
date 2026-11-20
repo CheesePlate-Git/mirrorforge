@@ -4,6 +4,12 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import de.hauke.mirrorforge.core.Crypto;
 import java.io.IOException;
+import java.net.Inet4Address;
+import java.net.NetworkInterface;
+import java.net.SocketException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Map;
@@ -128,6 +134,23 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		linkServer = newServer;
 		setupProblem = null;
 		LOGGER.info("MirrorForge is waiting for MirrorLink on port {}", config.listenPort);
+		LOGGER.info("Internal addresses of this server: {}. If both servers run on the same machine, use one of these as host in mirrorlink.json.", internalAddresses());
+	}
+
+	/** IPv4 addresses of this machine/container, without loopback. */
+	private static String internalAddresses() {
+		List<String> result = new ArrayList<>();
+		try {
+			for (NetworkInterface nic : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+				if (!nic.isUp() || nic.isLoopback()) continue;
+				nic.getInterfaceAddresses().forEach(a -> {
+					if (a.getAddress() instanceof Inet4Address) result.add(a.getAddress().getHostAddress());
+				});
+			}
+		} catch (SocketException e) {
+			return "unknown (" + e.getMessage() + ")";
+		}
+		return result.isEmpty() ? "none found" : String.join(", ", result);
 	}
 
 	// ------------------------------------------------------------------ commands
@@ -150,6 +173,8 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 				source.sendSuccess(() -> Component.literal("Survival connected from " + peer + " for " + formatAge(linkServer.connectedSince())).withStyle(ChatFormatting.GREEN), false);
 			} else {
 				source.sendSuccess(() -> Component.literal("Listening on port " + linkServer.port() + ", survival not connected").withStyle(ChatFormatting.YELLOW), false);
+				String internal = internalAddresses();
+				source.sendSuccess(() -> Component.literal("Internal addresses: " + internal).withStyle(ChatFormatting.GRAY), false);
 				if (!linkServer.lastRefusal().isEmpty()) {
 					source.sendSuccess(() -> Component.literal("Last refused: " + linkServer.lastRefusal()).withStyle(ChatFormatting.GRAY), false);
 				}

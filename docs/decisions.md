@@ -2,6 +2,17 @@
 
 Neueste Einträge oben.
 
+## 2026-11-20 (Phase 1 auf Kinetic)
+
+- **Mirror aufgesetzt:** komplettes Survival-Backup per SFTP hochgeladen (der
+  Web-Upload ist auf 5 GB begrenzt), nur MirrorLink entfernt und MirrorForge
+  hinzugefügt. Alle Configs bleiben wie auf Survival.
+- **Verbindung:** Beide Server laufen auf derselben Kinetic-Maschine. Über die
+  öffentliche IP gibt es ein Timeout, über die interne Adresse des Mirrors
+  (172.18.0.x) klappt es. MirrorForge zeigt diese Adresse in `/mirror status`.
+- **Ergebnis:** Chunks kommen an und werden eingespielt. Was auf dem Mirror
+  geladen ist (Spieler in der Nähe, Chunk-Loader), wartet, bis es entladen ist.
+
 ## 2026-11-20 (Phase 1 gebaut)
 
 - **Aufbau:** Gradle-Projekt mit `core` (Protokoll, ohne Minecraft), `mirrorlink`

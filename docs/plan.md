@@ -303,7 +303,8 @@ Creative-Modus spielen kann.
 - ✅ `/mirror status`, `sync`, `pause`, `resume`
 - ✅ Lokal mit zwei Fabric-Servern getestet, Anleitung in
   [`setup-phase1.md`](setup-phase1.md)
-- ⏳ Auf den echten Kinetic-Servern ausprobieren (ersetzt die geplante Test-Mod)
+- ✅ Auf den echten Kinetic-Servern getestet. Verbindung über die interne
+  Adresse des Mirrors, weil die öffentliche IP zwischen den beiden Servern nicht geht
 
 **Fertig, wenn:** Ein Block, der auf Survival abgebaut wird, kurz danach auch
 auf dem Mirror fehlt.
@@ -348,7 +349,8 @@ Optional, nach Bedarf.
 | Zusatz-Port auf Kinetic | ✅ geklärt | Funktioniert. Die Nummer ist zufällig und kommt in die Config. |
 | Teilt der Split auch CPU und Speicherplatz? | ✅ geklärt | Ja: RAM, CPU (600 %) und 60 GB Speicher sind aufteilbar. Aufteilung siehe Server-Split. Der Mirror bremst Survival damit nicht. |
 | 2 GB auf dem Mirror sind knapp | 📋 eingeplant | Kleine View-Distance, keine Mobs. Für große Farm-Tests kurz auf 5/3 umverteilen. |
-| Ausgehende Verbindung von Survival zum Mirror | 🟡 wahrscheinlich ok | Sollte laut dir funktionieren. Die Test-Mod in Phase 1 bestätigt es als Erstes, sonst greift der SFTP-Fallback. |
+| Ausgehende Verbindung von Survival zum Mirror | ✅ geklärt | Funktioniert über die interne Adresse des Mirrors (z. B. 172.18.0.x), nicht über die öffentliche IP. |
+| Chunk-Loader auf dem Mirror | 👀 beobachten | Dauerhaft geladene Chunks (Forceload, Portal-Loader) werden nie eingespielt. Bei Bedarf Loader auf dem Mirror abschalten. |
 | Litematica für 1.21.10 | ✅ geklärt | Läuft bei dir und deinen Freunden auf 1.21.10. Gegen genau diese Version wird die Auto-Platzierung gebaut. |
 | Genaues Dateiformat (DataVersion) | ❓ offen | Beim Bau des Writers für 1.21.10 nachsehen und mit echten Litematica-Dateien vergleichen. |
 | Sync überschreibt Creative-Builds | 📋 eingeplant | Projekt-Zonen sind geschützt, geladene Chunks werden erst nach dem Entladen übernommen. |
