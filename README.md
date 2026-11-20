@@ -1,34 +1,34 @@
 # MirrorForge
 
-Creative-Mirror eines Survival-Servers zum Testen. Builds werden automatisch als
-Litematic exportiert, liegen auf Survival direkt an der richtigen Position und
-lassen sich im Spiel mit anderen Spielern teilen.
+A creative mirror of a survival server for testing. Builds are exported
+automatically as Litematica schematics, sit at the right position on survival,
+and can be shared with other players in game.
 
-> Status: Phase 1 (Chunk-Sync) läuft auf Kinetic. Einrichtung:
-> [`docs/setup-phase1.md`](docs/setup-phase1.md)
+> Status: Phase 1 (chunk sync) is released as 0.1.0 and runs on Kinetic.
+> Setup: [`docs/setup-phase1.md`](docs/setup-phase1.md)
 >
-> Bauen: `./gradlew build` (braucht ein JDK 21)
+> Build: `./gradlew build` (needs JDK 21)
 
-Der ausführliche Plan steht in [`docs/plan.md`](docs/plan.md).
-Entscheidungen und Rahmenbedingungen stehen in [`docs/decisions.md`](docs/decisions.md).
+The full plan is in [`docs/plan.md`](docs/plan.md).
+Decisions and constraints are in [`docs/decisions.md`](docs/decisions.md).
 
-## Bausteine
+## Modules
 
-| Modul         | Läuft auf          | Aufgabe                                                        |
+| Module        | Runs on            | Purpose                                                        |
 |---------------|--------------------|----------------------------------------------------------------|
-| `core`        | –                  | Gemeinsamer Code: Litematic-Writer, Block-Vergleich, Protokoll |
-| `mirrorlink`  | Survival (Server)  | Geänderte Chunks erfassen und an den Mirror senden             |
-| `mirrorforge` | Mirror (Server)    | Chunks übernehmen, Projekt-Zonen, Export, Bibliothek           |
-| `client`      | Spieler (Client)   | Bibliothek-Menü, Download, Auto-Platzierung in Litematica      |
+| `core`        | –                  | Shared code: protocol, signing (later: schematic writer)       |
+| `mirrorlink`  | Survival (server)  | Capture changed chunks and send them to the mirror             |
+| `mirrorforge` | Mirror (server)    | Apply chunks, project zones, export, library                   |
+| `client`      | Players (client)   | Library menu, download, auto-placement in Litematica (planned) |
 
-Alle Texte, die Spieler sehen (Befehle, Menüs, Meldungen), sind auf Englisch.
+All text players see (commands, menus, messages) is in English.
 
 ## Roadmap
 
-0. Mirror aufsetzen (Server-Split, Zusatz-Port, erster Klon)
-1. Verbindungstest, dann Chunk-Sync über den Zusatz-Port
-2. Projekt-Zonen und Litematic-Export mit Koordinaten
-3. Auto-Platzierung in Litematica (Client)
-4. Delta-Export gegenüber der Survival-Basis
-5. Teilen: Bibliothek, `/share`, `/library`
-6. Extras: SFTP-Fallback, Zonen-Vorschläge, Web-Seite
+0. Set up the mirror (server split, extra port, first clone)
+1. Chunk sync over the extra port ✅ (0.1.0)
+2. Project zones and schematic export with coordinates
+3. Auto-placement in Litematica (client)
+4. Delta export against the survival base
+5. Sharing: library, `/share`, `/library`
+6. Extras: SFTP fallback, zone suggestions, website

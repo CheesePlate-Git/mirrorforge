@@ -1,134 +1,141 @@
-# Einrichtung Phase 1: Chunk-Sync Survival → Mirror
+# Setup Phase 1: chunk sync survival → mirror
 
-Stand: 20.11.2026 · MirrorForge 0.1.0 · Minecraft 1.21.10 · Fabric
+As of 2026-11-20 · MirrorForge 0.1.0 · Minecraft 1.21.10 · Fabric
 
-## Was Phase 1 kann
+## What Phase 1 does
 
-- **MirrorLink** (auf Survival, „GulaschFriteuse“) merkt sich jeden Chunk, den Minecraft
-  speichert, und schickt ihn an den Mirror. Das gilt für Blöcke und Entities
-  (Rüstungsständer, Item-Frames, Tiere usw.).
-- **MirrorForge** (auf dem Mirror, „Mirror CMP“) nimmt die Chunks an, legt sie im
-  Eingangskorb ab und spielt sie in die Welt ein.
-- Ist der Mirror aus, sammelt Survival die Änderungen und schickt sie nach. Das gilt
-  auch über Neustarts hinweg.
+- **MirrorLink** (on survival, "GulaschFriteuse") tracks every chunk Minecraft
+  saves and sends it to the mirror. This covers blocks and entities (armor
+  stands, item frames, animals, etc.).
+- **MirrorForge** (on the mirror, "Mirror CMP") receives the chunks, stores them
+  in its inbox and applies them to the world.
+- If the mirror is off, survival collects the changes and sends them later, even
+  across restarts.
 
-**Wichtig in Phase 1:** Es gibt noch keine Projekt-Zonen. Ändert sich auf Survival
-ein Chunk, überschreibt er den Chunk auf dem Mirror, auch wenn du dort gerade etwas
-gebaut hast. Wenn du in Ruhe testen willst, halte das Einspielen auf dem Mirror mit
-`/mirror pause` an. Mit `/mirror resume` geht es weiter, verloren geht nichts.
+**Important in Phase 1:** There are no project zones yet. When a chunk changes on
+survival, it replaces that whole chunk on the mirror, even if you just built
+something there. If you want to test undisturbed, pause applying on the mirror
+with `/mirror pause`. `/mirror resume` continues; nothing is lost.
 
-## Dateien
+## Files
 
-Nach `./gradlew build` liegen die Mods hier:
+Download both jars from the [releases](https://github.com/CheesePlate-Git/mirrorforge/releases),
+or build them with `./gradlew build` (needs JDK 21):
 
-| Server | Datei | Zusätzlich nötig |
+| Server | File | Also needed |
 |---|---|---|
-| Survival | `mirrorlink/build/libs/mirrorlink-0.1.0.jar` | Fabric API |
-| Mirror | `mirrorforge/build/libs/mirrorforge-0.1.0.jar` | Fabric API |
+| Survival | `mirrorlink-0.1.0.jar` (`mirrorlink/build/libs/`) | Fabric API |
+| Mirror | `mirrorforge-0.1.0.jar` (`mirrorforge/build/libs/`) | Fabric API |
 
-Auf jeden Server gehört nur die eigene Mod. Beide zusammen auf einem Server
-verweigern den Start.
+Each server gets only its own mod. With both on one server, it refuses to start.
 
-## Reihenfolge (wichtig für eine vollständige Kopie)
+## Order (important for a complete copy)
 
-MirrorLink sammelt Änderungen ab dem Moment, in dem es auf Survival läuft, auch
-wenn der Mirror noch gar nicht eingerichtet ist. Deshalb:
+MirrorLink collects changes from the moment it runs on survival, even if the
+mirror is not set up yet. So:
 
-1. **Zuerst MirrorLink auf Survival installieren** und den Server neu starten.
-2. **Danach das Backup** von Survival machen und auf den Mirror hochladen.
+1. **Install MirrorLink on survival first** and restart the server.
+2. **Then make the backup** of survival and upload it to the mirror.
 
-So fehlt nichts: Was sich nach dem Backup ändert, liegt bereits in der Outbox.
+That way nothing is missing: whatever changes after the backup is already in the
+outbox.
 
-Falls das Backup schon vorher gemacht wurde: Alles, was auf Survival zwischen
-Backup und Installation von MirrorLink geändert wurde, fehlt auf dem Mirror.
-Wenn das wichtig ist, mach das Backup nach der Installation einfach noch einmal.
+If the backup was made earlier: everything changed on survival between the
+backup and installing MirrorLink is missing on the mirror. If that matters, just
+make the backup again after installing.
 
-## Mirror einrichten („Mirror CMP“)
+## Set up the mirror ("Mirror CMP")
 
-1. Welt aus dem Backup hochladen (Ordner `world/`).
-2. `fabric-api` und `mirrorforge-0.1.0.jar` in `mods/` legen.
-3. Im Kinetic-Panel unter **Network → Network & Ports** auf **Open Port** klicken
-   und die neue Portnummer notieren.
-4. Server einmal starten. Dabei entsteht `config/mirrorforge.json` mit einem neuen
-   geheimen Schlüssel.
-5. In `config/mirrorforge.json` bei `listenPort` die Portnummer aus Schritt 3
-   eintragen:
+1. Upload the whole survival server from the backup. The web upload is limited
+   to 5 GB, so use SFTP (`put -r *`). Delete the old `world/` on the mirror
+   first.
+2. Remove `mirrorlink-0.1.0.jar` and `config/mirrorlink.json` from the copy, and
+   put `mirrorforge-0.1.0.jar` into `mods/` (Fabric API is already there).
+3. In the Kinetic panel go to **Network → Network & Ports**, click **Open Port**
+   and note the new port number.
+4. Start the server once. This creates `config/mirrorforge.json` with a new
+   secret key.
+5. In `config/mirrorforge.json`, set `listenPort` to the port from step 3:
 
    ```json
    {
-     "listenPort": 25601,
+     "listenPort": 25683,
      "bindAddress": "0.0.0.0",
-     "secret": "…wird automatisch erzeugt…",
+     "secret": "…generated automatically…",
      "applyChanges": true
    }
    ```
 
-6. Server neu starten. In der Konsole sollte stehen:
-   `MirrorForge is waiting for MirrorLink on port …`
+6. Restart the server. The console should show
+   `MirrorForge is waiting for MirrorLink on port …` and the line
+   `Internal addresses of this server: …`. Note that address.
 
-## Survival einrichten („GulaschFriteuse“)
+## Set up survival ("GulaschFriteuse")
 
-1. `fabric-api` und `mirrorlink-0.1.0.jar` in `mods/` legen und den Server starten.
-   Dabei entsteht `config/mirrorlink.json`.
-2. Ausfüllen:
+1. Put `fabric-api` and `mirrorlink-0.1.0.jar` into `mods/` and start the
+   server. This creates `config/mirrorlink.json`.
+2. Fill it in:
 
    ```json
    {
      "host": "172.18.0.x",
      "port": 25683,
-     "secret": "derselbe Schlüssel wie in mirrorforge.json",
+     "secret": "the same key as in mirrorforge.json",
      "enabled": true
    }
    ```
 
-   - `host`: die **interne Adresse** des Mirrors. Sie steht auf dem Mirror unter
-     `/mirror status` („Internal addresses“) und beim Start im Log. Die öffentliche
-     IP aus dem Panel funktioniert auf Kinetic nicht, weil beide Server auf derselben
-     Maschine laufen und sich darüber nicht erreichen („Connect timed out“).
-   - `port`: der zusätzliche Port aus „Mirror einrichten“, Schritt 3, **nicht** der Minecraft-Port
-   - `secret`: aus `config/mirrorforge.json` auf dem Mirror kopieren
-3. Server neu starten. In der Konsole sollte stehen:
-   `Connected to mirror at …`
+   - `host`: the mirror's **internal address**. It is shown on the mirror by
+     `/mirror status` ("Internal addresses") and in the startup log. The public
+     IP from the panel does not work on Kinetic, because both servers run on the
+     same machine and cannot reach each other through it ("Connect timed out").
+   - `port`: the extra port from "Set up the mirror", step 3, **not** the
+     Minecraft port
+   - `secret`: copy it from `config/mirrorforge.json` on the mirror (copy and
+     paste, do not retype it)
+3. Restart the server. The console should show `Connected to mirror at …`.
 
-## Befehle (OP-Level 3)
+## Commands (op level 3)
 
-| Befehl | Server | Was er macht |
+| Command | Server | What it does |
 |---|---|---|
-| `/mirror status` | beide | Verbindung, gesendete/eingespielte Chunks, Warteschlangen |
-| `/mirror sync` | Survival | Speichert die Welt sofort, damit alle Änderungen rausgehen |
-| `/mirror pause` / `resume` | Survival | Senden anhalten/fortsetzen (Änderungen werden weiter gesammelt) |
-| `/mirror pause` / `resume` | Mirror | Einspielen anhalten/fortsetzen (Chunks werden weiter angenommen) |
+| `/mirror status` | both | Connection, sent/applied chunks, queues |
+| `/mirror sync` | survival | Saves the world now so all changes go out |
+| `/mirror pause` / `resume` | survival | Pause/resume sending (changes are still collected) |
+| `/mirror pause` / `resume` | mirror | Pause/resume applying (chunks are still received) |
 
-## Gut zu wissen
+## Good to know
 
-- **Wann Änderungen rübergehen:** Wenn Minecraft auf Survival speichert, also beim
-  Autosave alle 5 Minuten, beim Entladen von Chunks oder sofort mit `/mirror sync`.
-- **Chunks mit Spielern auf dem Mirror** werden erst eingespielt, wenn dort niemand
-  mehr ist, sonst würde die geladene Version sie wieder überschreiben. `/mirror status`
-  zeigt an, wie viele Chunks deshalb warten. Dasselbe gilt für Chunks, die auf dem
-  Mirror per `/forceload` geladen sind.
-- **Leerer Mirror:** Ein leerer Server pausiert nach 60 Sekunden. MirrorForge spielt
-  trotzdem weiter ein. Nur Chunks, die im Moment der Pause noch geladen waren, warten,
-  bis wieder jemand online ist.
-- **Sicherheit:** Ohne den richtigen Schlüssel wird jede Verbindung abgelehnt. Nach
-  5 Fehlversuchen wird die IP für 10 Minuten gesperrt. Der Mirror kann Survival
-  keine Befehle schicken.
-- **Daten auf der Festplatte:** Survival führt seine Outbox in `world/mirrorlink/outbox.txt`,
-  der Mirror seinen Eingangskorb in `world/mirrorforge/inbox/`. Beide nicht von Hand
-  löschen, solange noch etwas drinsteht.
+- **When changes go over:** when Minecraft saves on survival, i.e. on autosave
+  every 5 minutes, when chunks unload, or right away with `/mirror sync`.
+- **Whole chunks are replaced.** Nothing is merged block by block. A block you
+  break on the mirror only comes back once that chunk changes on survival again.
+- **Chunks with players nearby on the mirror** are only applied once nobody is
+  there, otherwise the loaded copy would overwrite them again. `/mirror status`
+  shows how many chunks are waiting for that. The same goes for chunks kept
+  loaded on the mirror by `/forceload` or chunk loaders.
+- **Empty mirror:** An empty server pauses after 60 seconds. MirrorForge keeps
+  applying anyway. Only chunks that were still loaded when it paused wait until
+  someone is online again.
+- **Security:** Without the right key every connection is rejected. After 5
+  failed attempts the IP is blocked for 10 minutes. The mirror cannot send
+  commands to survival.
+- **Data on disk:** Survival keeps its outbox in `world/mirrorlink/outbox.txt`,
+  the mirror its inbox in `world/mirrorforge/inbox/`. Do not delete either by
+  hand while they still contain entries.
 
-## Getestet
+## Tested
 
-Lokal mit zwei echten Fabric-Servern (1.21.10, Fabric API 0.138.4):
+Locally with two real Fabric servers (1.21.10, Fabric API 0.138.4):
 
-- Block- und Entity-Änderungen kommen an (Diamantblock, benannter Rüstungsständer).
-- Mirror aus: 50 Chunks bleiben in der Outbox, auch über einen Survival-Neustart, und
-  werden nach dem Mirror-Start nachgeschickt.
-- Pausierter, leerer Mirror spielt trotzdem ein (754 Chunks).
-- Geladene Chunks warten im Eingangskorb, überstehen einen Mirror-Neustart und werden
-  danach eingespielt.
-- Falscher Schlüssel, falsche Minecraft-Version, manipulierte Nachrichten und ein
-  fremder Dienst auf dem Port werden abgewiesen (Unit-Tests).
+- Block and entity changes arrive (diamond block, named armor stand).
+- Mirror off: 50 chunks stay in the outbox, even across a survival restart, and
+  are sent once the mirror starts.
+- A paused, empty mirror still applies (754 chunks).
+- Loaded chunks wait in the inbox, survive a mirror restart and are applied
+  afterwards.
+- Wrong key, wrong Minecraft version, tampered messages and a foreign service on
+  the port are rejected (unit tests).
 
-Auf Kinetic (2026-11-20): Die Verbindung zwischen GulaschFriteuse und Mirror CMP
-läuft über die interne Adresse, Chunks kommen an und werden eingespielt.
+On Kinetic (2026-11-20): the connection between GulaschFriteuse and Mirror CMP
+works via the internal address; chunks arrive and are applied.

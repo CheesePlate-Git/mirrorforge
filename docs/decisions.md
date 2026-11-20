@@ -1,77 +1,76 @@
-# Entscheidungen & Rahmenbedingungen
+# Decisions & constraints
 
-Neueste Einträge oben.
+Newest entries first.
 
-## 2026-11-20 (Phase 1 auf Kinetic)
+## 2026-11-20 (Phase 1 on Kinetic, release 0.1.0)
 
-- **Mirror aufgesetzt:** komplettes Survival-Backup per SFTP hochgeladen (der
-  Web-Upload ist auf 5 GB begrenzt), nur MirrorLink entfernt und MirrorForge
-  hinzugefügt. Alle Configs bleiben wie auf Survival.
-- **Verbindung:** Beide Server laufen auf derselben Kinetic-Maschine. Über die
-  öffentliche IP gibt es ein Timeout, über die interne Adresse des Mirrors
-  (172.18.0.x) klappt es. MirrorForge zeigt diese Adresse in `/mirror status`.
-- **Ergebnis:** Chunks kommen an und werden eingespielt. Was auf dem Mirror
-  geladen ist (Spieler in der Nähe, Chunk-Loader), wartet, bis es entladen ist.
+- **Mirror set up:** the complete survival server backup was uploaded via SFTP
+  (the web upload is limited to 5 GB). Only MirrorLink was removed and
+  MirrorForge added; all configs stay as on survival.
+- **Connection:** Both servers run on the same Kinetic machine. The public IP
+  times out; the mirror's internal address (172.18.0.x) works. MirrorForge shows
+  that address in `/mirror status`.
+- **Result:** Chunks arrive and are applied. Anything loaded on the mirror
+  (players nearby, chunk loaders) waits until it unloads.
+- **Language:** The whole repository (docs, code, commits) is in English.
+- **Release:** MirrorLink and MirrorForge 0.1.0 published as a GitHub release.
 
-## 2026-11-20 (Phase 1 gebaut)
+## 2026-11-20 (Phase 1 built)
 
-- **Aufbau:** Gradle-Projekt mit `core` (Protokoll, ohne Minecraft), `mirrorlink`
-  (Survival) und `mirrorforge` (Mirror). Mojang-Mappings, Loom 1.19.3, Java 21,
-  wie bei den anderen Mods.
-- **Erfassen:** Mixin auf `IOWorker.store`. Darüber laufen alle Chunk- und
-  Entity-Speicherungen. Die Outbox speichert nur Positionen; gesendet wird
-  immer der neueste gespeicherte Stand.
-- **POI-Daten** (Arbeitsplätze von Dorfbewohnern usw.) werden nicht gesynct,
-  weil Minecraft sie beim Laden selbst prüft und neu aufbaut.
-- **Einspielen:** nur in nicht geladene Chunks, über Minecrafts eigenen
-  IOWorker. Ein Timer statt Tick-Events, weil ein leerer Server seit 1.21.2
-  seine Ticks pausiert.
-- **Spawn-Chunks** gibt es seit 1.21.9 nicht mehr, sie blockieren also nichts.
-- **Reihenfolge Backup:** erst MirrorLink installieren, dann Backup. MirrorLink
-  sammelt ab Installation, auch ohne Verbindung.
+- **Structure:** Gradle project with `core` (protocol, no Minecraft),
+  `mirrorlink` (survival) and `mirrorforge` (mirror). Mojang mappings,
+  Loom 1.19.3, Java 21, like the other mods.
+- **Capturing:** Mixin on `IOWorker.store`. All chunk and entity saves go
+  through it. The outbox only stores positions; the latest saved state is always
+  what gets sent.
+- **POI data** (villager workstations etc.) is not synced, because Minecraft
+  validates and rebuilds it on load.
+- **Applying:** only into unloaded chunks, through Minecraft's own IOWorker. A
+  timer instead of tick events, because an empty server pauses its ticks since
+  1.21.2.
+- **Spawn chunks** no longer exist since 1.21.9, so they block nothing.
+- **Backup order:** install MirrorLink first, then make the backup. MirrorLink
+  collects from installation on, even without a connection.
 
-## 2026-11-18 (Panel eingestellt)
+## 2026-11-18 (panel configured)
 
-- Survival heißt im Panel „GulaschFriteuse“ (8c7d1e3f), der Mirror „Mirror CMP“
-  (cbddb00e). Den Server „Hyperbel season 2“ betrifft das Projekt nicht.
-- Tatsächlicher Split: Survival 6 GB / 400 % CPU / ~38,6 GB, Mirror 2 GB /
-  200 % CPU / 20 GB.
-- Startup-Flags: beide über den Flag Builder auf „Paper / Aikar G1“, Survival
-  Xms/Xmx 5 GB, Mirror 1,5 GB, jeweils `nogui`. Das Custom-Preset des Mirrors
-  ließ sich vorher nicht speichern, erst der Flag Builder hat es repariert.
-- Wird erst nach einem Neustart aktiv.
+- Survival is called "GulaschFriteuse" (8c7d1e3f) in the panel, the mirror
+  "Mirror CMP" (cbddb00e). The server "Hyperbel season 2" is not part of the
+  project.
+- Actual split: survival 6 GB / 400 % CPU / ~38.6 GB, mirror 2 GB / 200 % CPU /
+  20 GB.
+- Startup flags: both via the Flag Builder on "Paper / Aikar G1", survival
+  Xms/Xmx 5 GB, mirror 1.5 GB, each with `nogui`. The mirror's custom preset
+  could not be saved before; the Flag Builder fixed it.
+- Takes effect only after a restart.
 
-## 2026-11-18 (offene Punkte geklärt)
+## 2026-11-18 (open points settled)
 
-- **Split:** Neben RAM sind auch CPU (600 % = 6 Kerne) und Speicher (60 GB)
-  aufteilbar. Aufteilung: Survival 450 % CPU / 35 GB, Mirror 150 % CPU / 25 GB.
-  Damit bremst der Mirror die Farmen auf Survival nicht.
-- **Ausgehende Verbindung:** sollte funktionieren, die Test-Mod in Phase 1
-  bestätigt es.
-- **Litematica 1.21.10:** läuft bei allen Spielern, also geklärt.
-- **Noch offen:** genaue DataVersion für 1.21.10 (prüfe ich beim Bau des
-  Writers).
+- **Split:** Besides RAM, CPU (600 % = 6 cores) and disk (60 GB) can be divided
+  too. Planned: survival 450 % CPU / 35 GB, mirror 150 % CPU / 25 GB, so the
+  mirror does not slow down the farms on survival.
+- **Outgoing connection:** should work; Phase 1 confirms it.
+- **Litematica 1.21.10:** runs for all players, settled.
+- **Still open:** exact DataVersion for 1.21.10 (checked when building the
+  writer).
 
 ## 2026-11-18
 
-- **Hosting:** Ein 8-GB-Plan bei Kinetic Hosting wird gesplittet, statt einen
-  zweiten Plan zu kaufen.
-  - Survival: 6 GB gesamt, davon 5 GB für Minecraft (Heap), 1 GB Puffer für Java
-  - Mirror: 2 GB gesamt, davon 1,5 GB für Minecraft, 0,5 GB Puffer für Java
-  - Survival muss weiterhin große Farmen laufen lassen können.
-  - Offen: Teilt Kinetic beim Split auch CPU und Speicherplatz auf?
-- **Sync:** Ein Zusatz-Port lässt sich im Kinetic-Panel öffnen (Nummer zufällig).
-  Deshalb ist der direkte Chunk-Sync (Survival → Mirror) der Hauptweg. SFTP ist
-  nur noch Fallback (Phase 6). Der erste Klon kommt aus einem Panel-Backup.
-  - Offen: Darf Survival ausgehend den Mirror erreichen? Das prüft eine Test-Mod
-    ganz am Anfang von Phase 1.
-- **Sicherheit:** Daten fließen nur von Survival zum Mirror. Chunks in
-  Projekt-Zonen werden nicht überschrieben, nur die Basis wird aktualisiert.
+- **Hosting:** One 8 GB plan at Kinetic Hosting is split instead of buying a
+  second plan.
+  - Survival: 6 GB total, 5 GB for Minecraft (heap), 1 GB headroom for Java
+  - Mirror: 2 GB total, 1.5 GB for Minecraft, 0.5 GB headroom for Java
+  - Survival must still be able to run large farms.
+- **Sync:** An extra port can be opened in the Kinetic panel (random number).
+  So the direct chunk sync (survival → mirror) is the main path. SFTP is only a
+  fallback (Phase 6). The first clone comes from a panel backup.
+- **Safety:** Data only flows from survival to the mirror. Chunks in project
+  zones are not overwritten; only the base is updated.
 
 ## 2026-11-17
 
-- **Version:** Minecraft 1.21.10, Fabric, auf beiden Servern.
-- **Welt:** ca. 10 GB.
-- **Client-Mod:** Spieler dürfen eine Client-Mod installieren. Sie kann später
-  ein Modul der geplanten All-in-one-Client-Mod werden.
-- **Offen:** Gibt es Litematica für 1.21.10? Vor Phase 3 prüfen.
+- **Version:** Minecraft 1.21.10, Fabric, on both servers.
+- **World:** about 10 GB.
+- **Client mod:** Players may install a client mod. It may later become a module
+  of the planned all-in-one client mod.
+- **Open:** Is there a Litematica for 1.21.10? Check before Phase 3.
