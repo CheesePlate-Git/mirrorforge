@@ -296,12 +296,12 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		if (applier != null) {
 			long lastApplied = applier.lastAppliedAt();
 			source.sendSuccess(() -> Component.literal("Applied since start: " + applier.appliedTotal()
-				+ (applier.baseTotal() > 0 ? " (+" + applier.baseTotal() + " kept as zone base)" : "")
+				+ (applier.baseTotal() > 0 ? " (+" + applier.baseTotal() + " inside zones, kept as their survival state)" : "")
 				+ (lastApplied > 0 ? ", last " + formatAge(lastApplied) + " ago" : "")
 				+ (applier.isPaused() ? " (applying paused)" : "")), false);
 			int waiting = inbox.size();
 			source.sendSuccess(() -> Component.literal("Waiting in inbox: " + waiting
-				+ (applier.waitingForUnload() > 0 ? " (" + applier.waitingForUnload() + " wait until players leave the area)" : "")), false);
+				+ (applier.waitingForUnload() > 0 ? " (" + applier.waitingForUnload() + " wait until no player sees them)" : "")), false);
 			if (waiting > 0) {
 				for (Map.Entry<String, Integer> e : inbox.countByDimension().entrySet()) {
 					source.sendSuccess(() -> Component.literal("  " + e.getKey() + ": " + e.getValue()).withStyle(ChatFormatting.GRAY), false);
