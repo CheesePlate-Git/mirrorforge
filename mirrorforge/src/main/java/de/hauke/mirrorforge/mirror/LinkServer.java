@@ -8,8 +8,12 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import de.hauke.mirrorforge.core.ChunkKey;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -40,6 +44,10 @@ public final class LinkServer {
 	private volatile long lastReceivedAt;
 	private volatile String lastRefusal = "";
 	private Thread acceptThread;
+	/** Answers library requests from survival; set by MirrorForge. */
+	private volatile Function<Messages.LibraryMessage, Messages.LibraryMessage> libraryHandler;
+	/** Chunks still needed for the base of project zones; re-requested on every connect. */
+	private volatile Supplier<List<ChunkKey>> pendingBaseChunks = List::of;
 
 	private static final class Failures {
 		int count;
@@ -78,6 +86,32 @@ public final class LinkServer {
 		SecureChannel current = session;
 		if (current != null) {
 			current.close();
+		}
+	}
+
+	public void setLibraryHandler(Function<Messages.LibraryMessage, Messages.LibraryMessage> handler) {
+		this.libraryHandler = handler;
+	}
+
+	public void setPendingBaseChunks(Supplier<List<ChunkKey>> supplier) {
+		this.pendingBaseChunks = supplier;
+	}
+
+	/** Asks survival to send these chunks. Returns false if survival is not connected right now. */
+	public boolean requestChunks(List<ChunkKey> keys) {
+		SecureChannel current = session;
+		if (current == null || current.isClosed() || keys.isEmpty()) {
+			return false;
+		}
+		try {
+			for (int from = 0; from < keys.size(); from += Messages.ChunkRequest.MAX_KEYS) {
+				List<ChunkKey> batch = keys.subList(from, Math.min(keys.size(), from + Messages.ChunkRequest.MAX_KEYS));
+				current.send(Protocol.CHUNK_REQUEST, new Messages.ChunkRequest(List.copyOf(batch)).encode());
+			}
+			return true;
+		} catch (IOException e) {
+			LOGGER.warn("Could not request chunks from survival: {}", e.getMessage());
+			return false;
 		}
 	}
 
@@ -157,6 +191,10 @@ public final class LinkServer {
 		}
 		connectedSince = System.currentTimeMillis();
 		LOGGER.info("Survival server connected from {}", channel.remoteAddress());
+		List<ChunkKey> pending = pendingBaseChunks.get();
+		if (!pending.isEmpty() && requestChunks(pending)) {
+			LOGGER.info("Asked survival for {} chunks of project zones", pending.size());
+		}
 
 		try {
 			while (running && !channel.isClosed()) {
@@ -170,6 +208,13 @@ public final class LinkServer {
 						channel.send(Protocol.ACK, new Messages.Ack(chunk.id()).encode());
 					}
 					case Protocol.PING -> channel.send(Protocol.PONG, frame.payload());
+					case Protocol.LIB_REQUEST -> {
+						Messages.LibraryMessage request = Messages.LibraryMessage.decode(frame.payload());
+						Function<Messages.LibraryMessage, Messages.LibraryMessage> handler = libraryHandler;
+						Messages.LibraryMessage answer = handler != null ? handler.apply(request)
+							: new Messages.LibraryMessage(request.id(), "", "{\"error\":\"The mirror is still starting.\"}", new byte[0]);
+						channel.send(Protocol.LIB_RESPONSE, answer.encode());
+					}
 					case Protocol.PONG -> {
 						// survival answered our keep-alive; nothing to do
 					}

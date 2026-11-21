@@ -21,6 +21,12 @@ public final class MirrorConfig {
 	public String secret = "";
 	/** Set to false to receive and store chunks without writing them into the world. */
 	public boolean applyChanges = true;
+	/** Largest project zone in blocks. Bigger zones make big files and slow exports. */
+	public long maxZoneVolume = 4_000_000;
+	/** Largest protected area in chunks (areas always span the full height and are never exported). */
+	public int maxAreaChunks = 1024;
+	/** Library storage per player in MB (all versions of all their projects). */
+	public int maxLibraryMbPerPlayer = 256;
 
 	public static MirrorConfig load(Path file) throws IOException {
 		if (Files.notExists(file)) {

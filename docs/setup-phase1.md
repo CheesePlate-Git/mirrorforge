@@ -2,6 +2,9 @@
 
 As of 2026-11-20 · MirrorForge 0.1.0 · Minecraft 1.21.10 · Fabric
 
+> For 0.2.0 (zones, export, Mirrormatica, library) see [`guide.md`](guide.md),
+> including how to update.
+
 ## What Phase 1 does
 
 - **MirrorLink** (on survival, "GulaschFriteuse") tracks every chunk Minecraft

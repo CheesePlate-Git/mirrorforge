@@ -4,7 +4,7 @@ A creative mirror of the survival server for testing. Builds are saved
 automatically as Litematica schematics, already placed at the right position on
 survival, and can be shared with other players.
 
-> Status: 2026-11-20 · Phase 1 (chunk sync) released as 0.1.0, running on Kinetic
+> Status: 2026-11-21 · Phases 0–5 built (0.2.0); Phase 1 runs on Kinetic, 2–5 tested locally
 
 ## Constraints
 
@@ -172,9 +172,12 @@ clone does not sit there as archive and unpacked at the same time.
 
 ### Project zones
 
-- You create a zone, e.g. with `/project create iron-farm` and two corners (via
-  a wand item or a command).
-- A zone is also a protected area: the sync does not overwrite anything there.
+- You create a zone from a Litematica area selection in the menu (K → My
+  zones), or with `/project create iron-farm` and two corners. Boxes of the
+  selection become sub-schematics (build steps).
+- A zone is also protected: the sync does not overwrite anything there.
+- **Protected areas** (0.3.0) only keep the sync out (whole chunks, full
+  height), without parts or exports.
 - The mod also suggests zones by itself where many block changes pile up
   (Phase 6). A suggestion only becomes a zone once confirmed.
 
@@ -382,41 +385,49 @@ survival world.
 **Done when:** A block mined on survival is gone on the mirror shortly after.
 
 ### Phase 2 – Project zones, export & sub-schematics
-- Create zones that protect against the sync
-- Schematic writer with the `MirrorForge` tag (coordinates, project, version)
-- Sub-schematics: parts as Litematica regions, optional one file per part,
-  build order
+- ✅ Zones protect their chunks from the sync; the survival version of those
+  chunks is kept as the base (requested from survival when the zone is created)
+- ✅ Schematic writer (Litematica format 7) with the `MirrorForge` tag and the
+  coordinates in the description
+- ✅ Sub-schematics: parts as Litematica regions in build order, optional one
+  file per part (`split`); parts must not overlap
+- ✅ Tested locally: exports decoded and checked block by block
 
 **Done when:** An exported file loads in Litematica and shows the same as the
 build on the mirror, with each part as its own region.
 
 ### Phase 3 – Mirrormatica (client mod): auto-placement & shared placements
-- Client mod reads the `MirrorForge` tag (or its index) and creates the
-  placement in Litematica
-- Parts: show them individually and step through the build order
-- Shared placements for all players, replacing Syncmatica; import of the
-  existing Syncmatica placements
+- ✅ Reads the `MirrorForge` tag (or its index) and places downloads at their
+  spot; files loaded through Litematica's menu are moved there too
+- ✅ Placements only show in their own dimension
+- ✅ Build steps: `[` / `]` keys or `/mirrormatica step`
+- ✅ Shared placements for all players, replacing Syncmatica; existing
+  Syncmatica placements are imported once
+- ✅ Tested locally with a dev client (join, shared placement, download and
+  auto-placement, menu)
 
 **Done when:** The build appears in the right spot on survival without any
 manual steps, other players see shared placements, and Syncmatica can be
 removed.
 
 ### Phase 4 – Delta export
-- Compare with the base, export only differences
-- Option for "air goes here"
-- Same tag and parts, so auto-placement and sharing from Phase 3 work for delta
-  exports without changes
+- ✅ Compare with the base, export only differences (`/project export <name> delta`)
+- ✅ Unchanged blocks become structure voids: Litematica does not paste them,
+  and Mirrormatica hides them in the overlay and the material list
+- ✅ Removed blocks become air ("air goes here"); `noair` turns that off
+- ✅ Same tag and parts, so auto-placement and sharing work unchanged
 
 **Done when:** The material list only contains the really new blocks and the
 delta lands in the right spot on survival by itself.
 
 ### Phase 5 – Library
-- Library on the mirror, access from both servers
-- `/share`, `/library`, menu in the client mod, permissions and limits
-- Library menu with the tabs Library, Placements and My projects
-  (Placements already exists from Phase 3 and moves into this menu)
-- Downloading from the library hands the file straight to the auto-placement
-  from Phase 3, including parts and delta exports
+- ✅ Library on the mirror; survival reaches it over MirrorLink
+- ✅ `/library`, `/share`, `/unshare`, `/library describe|delete|download`,
+  `/placements`; chat versions for players without Mirrormatica
+- ✅ Menu with the tabs Library, Placements and My projects
+- ✅ Limits: zone size, storage per player, 12 MB per file
+- Not done: preview images (Litematica creates them on the client; the
+  server cannot render them)
 
 **Done when:** Another player finds your build on survival, downloads it and
 sees it in the right spot.

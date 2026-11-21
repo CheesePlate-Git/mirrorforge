@@ -17,3 +17,5 @@ include 'core'
 include 'mirrorlink'
 // mirrorforge: server mod for the creative mirror (receives and applies chunks)
 include 'mirrorforge'
+// mirrormatica: client mod (auto-placement, shared placements, /library menu)
+include 'mirrormatica'

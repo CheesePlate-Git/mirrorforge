@@ -49,9 +49,23 @@ public final class ChunkApplier {
 	private volatile long lastAppliedAt;
 	private volatile int waitingForUnload;
 	private volatile boolean paused;
+	/** Chunks inside project zones go to the base instead of the world. */
+	private de.hauke.mirrorforge.mirror.project.ProjectStore projects;
+	private de.hauke.mirrorforge.mirror.project.BaseStore base;
+	private final AtomicLong baseTotal = new AtomicLong();
 
 	public ChunkApplier(Inbox inbox) {
 		this.inbox = inbox;
+	}
+
+	public void setZones(de.hauke.mirrorforge.mirror.project.ProjectStore projects, de.hauke.mirrorforge.mirror.project.BaseStore base) {
+		this.projects = projects;
+		this.base = base;
+	}
+
+	/** Chunks that went into the base of a project zone instead of the world. */
+	public long baseTotal() {
+		return baseTotal.get();
 	}
 
 	public void setPaused(boolean value) {
@@ -99,6 +113,15 @@ public final class ChunkApplier {
 				continue;
 			}
 			ChunkPos pos = new ChunkPos(key.x(), key.z());
+			if (projects != null && projects.isProtected(key.dimension(), key.x(), key.z())) {
+				try {
+					toBase(key);
+				} catch (IOException | RuntimeException e) {
+					LOGGER.error("Could not store base chunk {}, dropping it", key, e);
+					inbox.drop(key);
+				}
+				continue;
+			}
 			if (isLoaded(level, key.kind(), pos)) {
 				inbox.defer(key);
 				deferred++;
@@ -112,6 +135,22 @@ public final class ChunkApplier {
 			}
 		}
 		waitingForUnload = deferred;
+	}
+
+	/**
+	 * A chunk inside a project zone: keep the player's build in the world and only remember the
+	 * survival version as the base for delta exports. Entities are not needed for that.
+	 */
+	private void toBase(ChunkKey key) throws IOException {
+		Inbox.Entry entry = inbox.read(key);
+		if (entry == null) {
+			return;
+		}
+		if (key.kind() == ChunkKey.Kind.CHUNK) {
+			base.put(key.dimension(), key.x(), key.z(), entry.data());
+			baseTotal.incrementAndGet();
+		}
+		inbox.complete(key, entry.version());
 	}
 
 	private void apply(ServerLevel level, ChunkKey key, ChunkPos pos) throws IOException {

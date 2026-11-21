@@ -1,0 +1,21 @@
+apply from: rootProject.file('gradle/mod.gradle')
+
+repositories {
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'Modrinth'
+				url = 'https://api.modrinth.com/maven'
+			}
+		}
+		filter {
+			includeGroup 'maven.modrinth'
+		}
+	}
+}
+
+dependencies {
+	// Litematica 0.24.9 and MaLiLib 0.26.8 for Minecraft 1.21.10 (Modrinth version ids)
+	modImplementation "maven.modrinth:malilib:${rootProject.malilib_version}"
+	modImplementation "maven.modrinth:litematica:${rootProject.litematica_version}"
+}

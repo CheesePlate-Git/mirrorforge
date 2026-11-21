@@ -2,6 +2,45 @@
 
 Newest entries first.
 
+## 2026-11-21 (0.3.0)
+
+- **Zones from Litematica:** a Litematica area selection is the zone, each box
+  a part; a box named `zone` sets the zone box, otherwise it is the box around
+  all boxes. "Edit in Litematica" writes the zone back as a selection in
+  `config/litematica/area_selections/MirrorForge/`. The server checks
+  everything (one `saveZone` for commands and menu); "Create" never overwrites
+  an existing zone.
+- **Protected areas:** zone kind `area`: full height, no parts, no exports,
+  limited by `maxAreaChunks` (1024) instead of the block volume. They keep a
+  survival base like projects, so nothing special is needed in the sync.
+- **Menu:** tabs Builds / Placements / My zones; "Parts as files" and
+  "Export + part files" left out of the menu (commands still have them);
+  delete buttons ask twice; the last server message shows in the menu.
+- Layer splitting stays a command only (`/project part layers`).
+
+## 2026-11-21 (Phases 2–5 built, 0.2.0)
+
+- **Zones:** protection per chunk. Chunks a zone touches go into the base
+  instead of the world. On creation the mirror asks survival for those chunks
+  (new link frame CHUNK_REQUEST); world data still only flows survival →
+  mirror. Link protocol version 2: both server mods must be updated together.
+- **Delta:** unchanged blocks are structure voids (Litematica does not paste
+  them); Mirrormatica hides them in the overlay and the material list via two
+  small mixins. Removed blocks are air.
+- **Parts:** non-overlapping boxes inside the zone, exported as regions named
+  "01 name", "02 name" so Litematica lists them in build order.
+- **Library:** one entry per project with all versions, on the mirror.
+  Survival forwards library requests over MirrorLink (LIB_REQUEST/RESPONSE).
+- **Shared placements:** stored per server; server mods compile in shared code
+  from `shared/`. Uploads in 30 KB parts (client packet limit), downloads in
+  512 KB parts, max 12 MB per file.
+- **Client:** Mirrormatica needs Litematica 0.24 and MaLiLib 0.26. Keys: K
+  library, ] / [ build steps.
+- **Not done:** preview images in the library.
+- **Public by default:** every export is visible to everyone right away
+  (user's wish). The menu shows everything; a small All/Mine toggle next to the
+  search box filters to your own entries. `/unshare` makes a project private.
+
 ## 2026-11-20 (plan update 3)
 
 - **Client mod name:** Mirrormatica. Server mods stay MirrorLink (survival)

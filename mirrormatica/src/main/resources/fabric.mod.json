@@ -1,0 +1,32 @@
+{
+	"schemaVersion": 1,
+	"id": "mirrormatica",
+	"version": "${version}",
+	"name": "Mirrormatica",
+	"description": "Client part of MirrorForge: places schematics from the creative mirror at the right spot in Litematica, shares placements with everyone on the server (replaces Syncmatica) and opens the /library menu.",
+	"authors": [
+		"hauke"
+	],
+	"license": "LGPL-3.0-only",
+	"environment": "client",
+	"entrypoints": {
+		"client": [
+			"de.hauke.mirrormatica.Mirrormatica"
+		]
+	},
+	"mixins": [
+		"mirrormatica.mixins.json"
+	],
+	"depends": {
+		"fabricloader": ">=0.17.0",
+		"minecraft": "~1.21.10",
+		"java": ">=21",
+		"fabric-api": "*",
+		"malilib": ">=0.26.7- <0.27.0-",
+		"litematica": ">=0.24.0- <0.25.0-"
+	},
+	"breaks": {
+		"mirrorlink": "*",
+		"mirrorforge": "*"
+	}
+}

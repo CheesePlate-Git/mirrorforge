@@ -1,0 +1,83 @@
+package de.hauke.mirrormatica;
+
+import de.hauke.mirrorforge.shared.Hashing;
+import de.hauke.mirrorforge.shared.net.Payloads;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.Map;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+
+/** Puts file parts from the server back together and stores the file below {@code schematics/MirrorForge/}. */
+final class FileReceiver {
+	private static final Map<String, Assembly> PENDING = new HashMap<>();
+
+	private static final class Assembly {
+		final byte[][] parts;
+		int received;
+		long bytes;
+
+		Assembly(int total) {
+			parts = new byte[total][];
+		}
+	}
+
+	private FileReceiver() {
+	}
+
+	static void accept(Payloads.FilePart part) {
+		if (part.total() <= 0 || part.total() > Payloads.MAX_FILE_BYTES / Payloads.DOWNLOAD_PART_BYTES + 2
+			|| part.index() < 0 || part.index() >= part.total() || !Hashing.isSha256(part.key())) {
+			return;
+		}
+		String id = part.kind() + ":" + part.key();
+		Assembly a = PENDING.computeIfAbsent(id, k -> new Assembly(part.total()));
+		if (a.parts.length != part.total() || a.parts[part.index()] != null) {
+			return;
+		}
+		a.parts[part.index()] = part.data();
+		a.received++;
+		a.bytes += part.data().length;
+		if (a.received < a.parts.length) {
+			return;
+		}
+		PENDING.remove(id);
+		byte[] data = new byte[(int) a.bytes];
+		int pos = 0;
+		for (byte[] p : a.parts) {
+			System.arraycopy(p, 0, data, pos, p.length);
+			pos += p.length;
+		}
+		if (!Hashing.sha256(data).equals(part.key())) {
+			Mirrormatica.chat(Component.literal("A download from the server was damaged. Please try again.").withStyle(ChatFormatting.RED));
+			return;
+		}
+		Mirrormatica.LOGGER.info("Received {} file {} ({} bytes)", part.kind(), part.fileName(), data.length);
+		try {
+			if ("placement".equals(part.kind())) {
+				Path file = AutoPlacer.folder("shared").resolve(part.key().substring(0, 8) + "-" + Hashing.safeFileName(part.fileName()));
+				write(file, data);
+				SharedSync.onFile(part.key(), file);
+			} else if ("library".equals(part.kind())) {
+				Path file = AutoPlacer.folder(part.folder()).resolve(Hashing.safeFileName(part.fileName()));
+				write(file, data);
+				AutoPlacer.place(file);
+			}
+		} catch (IOException e) {
+			Mirrormatica.chat(Component.literal("Could not save the schematic: " + e.getMessage()).withStyle(ChatFormatting.RED));
+		}
+	}
+
+	static void clear() {
+		PENDING.clear();
+	}
+
+	private static void write(Path file, byte[] data) throws IOException {
+		Files.createDirectories(file.getParent());
+		Path tmp = file.resolveSibling(file.getFileName() + ".part");
+		Files.write(tmp, data);
+		Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+	}
+}
