@@ -135,10 +135,6 @@ public final class LibraryStore implements LibraryBackend {
 		if (item == null || !item.canSee(who.uuid(), who.name(), who.admin())) {
 			return "!No project \"" + args.get(0) + "\" in the library.";
 		}
-		boolean allowed = who.admin() || item.ownerUuid.equals(who.uuid());
-		if (!allowed) {
-			return "!Only " + item.owner + " or an admin can change \"" + item.project + "\".";
-		}
 		switch (op) {
 			case "share" -> {
 				if (args.size() < 2) {

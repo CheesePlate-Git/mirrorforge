@@ -37,7 +37,8 @@ public final class ProjectStore {
 	private final Path file;
 	private final List<Project> projects = new ArrayList<>();
 	/** dimension -> packed chunk positions covered by at least one zone. */
-	private final Map<String, Set<Long>> protectedChunks = new HashMap<>();
+	/** Replaced as a whole, never edited, so the sync never sees a half-built index while a zone is overwritten. */
+	private volatile Map<String, Set<Long>> protectedChunks = new HashMap<>();
 
 	public ProjectStore(Path file) {
 		this.file = file;
@@ -110,13 +111,14 @@ public final class ProjectStore {
 	}
 
 	private void rebuildIndex() {
-		protectedChunks.clear();
+		Map<String, Set<Long>> index = new HashMap<>();
 		for (Project p : projects) {
-			Set<Long> set = protectedChunks.computeIfAbsent(p.dimension, d -> new HashSet<>());
+			Set<Long> set = index.computeIfAbsent(p.dimension, d -> new HashSet<>());
 			for (ChunkPos pos : p.box().chunks()) {
 				set.add(pos.toLong());
 			}
 		}
+		protectedChunks = index;
 	}
 
 	public void load() {

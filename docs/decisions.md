@@ -2,6 +2,27 @@
 
 Newest entries first.
 
+## 2026-11-21 (0.4.0, one-screen library)
+
+- **One screen, no commands:** `/library` and Litematica's main menu open the
+  same screen; all other commands, the K key and the `[` `]` keys are gone.
+  Sections are Litematica sub-regions, so stepping through them is left to
+  Litematica, and the library lists only whole projects.
+- **Project = zone, section = zone part.** Every selection box becomes a
+  section, also a single box.
+- **Save** writes two exports: a full one (for ↓ and creative) and a delta
+  (what survival still needs, for Show on survival). No Show/Hide on creative.
+- **Overwrite** instead of a separate save of the selection: Edit puts the
+  name into the create bar, the same name turns Create into Overwrite. The
+  zone changes in one server tick, and the protected-chunk index is swapped
+  as a whole, so the sync never sees a half-changed zone.
+- **Everything public, everyone equal:** anyone sees, changes and deletes any
+  project or shared placement; player names are only kept internally (for the
+  per-player zone limit) and never shown.
+- Shared placements like Syncmatica: Share/Unshare in Litematica's placement
+  list, a Shared placements screen in its main menu.
+- No step-by-step help text in the menu; hints live in tooltips.
+
 ## 2026-11-21 (0.3.0)
 
 - **Zones from Litematica:** a Litematica area selection is the zone, each box

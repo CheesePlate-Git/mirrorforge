@@ -1,0 +1,124 @@
+# Project library – what every button does
+
+As of 2026-11-21 · MirrorForge 0.4.0 · needs the Mirrormatica client mod
+(with Litematica) on your client.
+
+The library is one screen. It is the same on both servers: on the creative
+mirror you make and save projects, on survival you see them and show what is
+still missing. Everything is public and everything runs on the server; there
+is nothing private and nothing to set up on your client.
+
+## Opening it
+
+| How | Where |
+|---|---|
+| `/library` | in chat, on the mirror and on survival |
+| **Project library** button | Litematica's main menu (third column, next to the big buttons) |
+| **Shared placements** button | Litematica's main menu, right below Project library |
+
+There are no other commands and no key bindings. Without Mirrormatica,
+`/library` only says that the client mod is needed.
+
+## The screen
+
+- **Top left:** "Project library" and the server ("Creative" or "Survival").
+- **Top right:** search box; filters the list by project name.
+- **Line below:** status. Answers from the server show up here, because chat
+  is hidden behind the menu.
+- **List:** one row per project, the whole schematic. Its sections are not
+  listed here; they are the sub-regions you see in Litematica's Area Editor
+  (and in the placement once it is shown).
+  - Build projects show "N sections · saved 5 min ago" (or "not saved yet").
+  - Protected areas have a green ■ and show "protected · N chunks".
+  - No player names are shown anywhere.
+- **Bottom bar (creative only):** your current Litematica selection, a name
+  box, the Build / Protected toggle and **+ Create** (or **Overwrite**).
+
+Every button explains itself when you hover over it.
+
+## Creating a project (creative)
+
+1. Take Litematica's area selection tool and select the area. Each box of the
+   selection becomes a **section** (a building or part of the project). One
+   box is fine too. Box names like `1 walls`, `2 roof` give the order.
+   Sections must not overlap.
+2. Open the library. The bottom bar shows "Your selection: N boxes, size".
+3. Type a name (a-z, 0-9, `-`, `_`).
+4. Choose **Build** (a project you build and save) or **Protected** (an area
+   survival keeps out of, nothing else).
+5. Press **+ Create**.
+
+From then on the sync from survival no longer writes into the chunks the
+project touches (every chunk it touches, for protected areas from bottom to
+top). Survival's state of these chunks is kept in the background, so later
+the library knows what survival still needs. The new project becomes your
+Litematica selection right away.
+
+## Buttons on creative
+
+From right to left in each row:
+
+| Button | What happens |
+|---|---|
+| **✕** | Asks "Delete?"; a second click deletes the project for everyone: the zone and all its saved states. The blocks stay in the world, but the sync from survival can overwrite them again. Anyone may delete any project. |
+| **↓** | Downloads the complete schematic of the last save into `schematics/MirrorForge/<project>/` (e.g. `farm-v6.litematic`). It is only saved, not placed. Its sections are sub-regions in that one file. Grey until the project was saved once. |
+| **Edit** | Makes the project your Litematica selection (one box per section) and puts its name into the bottom bar. Change the boxes in Litematica's Area Editor, then press **Overwrite**. |
+| **Save** | Keeps the current build as the new state for survival. The server writes a complete copy (used by ↓) and a copy with only what survival still needs (used by Show on survival). Survival sees it right away. Build projects only. |
+
+There is no Show/Hide on creative: the build is right there in the world.
+
+## Changing a project (Overwrite)
+
+1. Press **Edit** on the project. Its name is now in the bottom bar and the
+   button there reads **Overwrite**.
+2. Change, add or remove boxes in Litematica's Area Editor. You can also flip
+   Build / Protected.
+3. Press **Overwrite**. The project gets your selection as its new boxes and
+   sections, and for build projects it is saved right after (like **Save**).
+
+The zone changes in one step on the server, in the same tick in which the sync
+runs, so nothing from survival can slip in while it is being overwritten.
+Chunks the new boxes no longer touch are free again: the sync puts survival's
+state there afterwards.
+
+Typing a new name instead creates a new project; the button then reads
+**+ Create** again.
+
+## Buttons on survival
+
+Only build projects that were saved on creative at least once are listed
+(protected areas are not). The row shows how many blocks are still to build
+here.
+
+| Button | What happens |
+|---|---|
+| **↓** | Downloads the complete schematic (same file as on creative); only saved, not placed. |
+| **Show** | Downloads what survival still needs and places it in Litematica at its exact spot: blocks already there are left out, blocks to remove are marked as air. The sections are sub-regions; step through them in Litematica. |
+| **Hide** | Removes that placement from Litematica again. Only changes what you see. |
+
+## Shared placements (like Syncmatica)
+
+**Sharing:** load a schematic in Litematica as usual, open Litematica's
+placement list and press **Share** on its entry. Everyone on the server now
+sees it at the same spot. Moving, rotating or mirroring it in Litematica is
+sent to everyone. **Unshare** on the same entry takes it back.
+
+**Shared placements** (Litematica main menu) lists everything that is shared,
+with the distance to you:
+
+| Button | What happens |
+|---|---|
+| **Show / Hide** | Shows or hides it only for you. |
+| **✕** | Asks "Remove for all?"; a second click removes it for everyone. Anyone may remove any placement. |
+
+## Where files go
+
+| What | Folder |
+|---|---|
+| ↓ downloads and Show | `schematics/MirrorForge/<project>/` |
+| Shared placements | `schematics/MirrorForge/shared/` |
+
+The position of a file is stored inside the `.litematic` (and in
+`config/mirrorforge/index.json`). If you load such a file through
+Litematica's own menu, Mirrormatica moves it to its spot. Placements only show
+in their own dimension.

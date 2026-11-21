@@ -53,6 +53,7 @@ public final class Payloads {
 		PayloadTypeRegistry.playS2C().register(LibraryPayload.TYPE, LibraryPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(LibraryRequest.TYPE, LibraryRequest.CODEC);
 		PayloadTypeRegistry.playC2S().register(ZoneEditPayload.TYPE, ZoneEditPayload.CODEC);
+		PayloadTypeRegistry.playC2S().register(LibraryAction.TYPE, LibraryAction.CODEC);
 	}
 
 	private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> typeOf(String path) {
@@ -222,7 +223,8 @@ public final class Payloads {
 	 * Client to server (mirror only): zone changes from the menu.
 	 *
 	 * @param op   {@code create} (json = {@code ZoneEdit}, fails if the name exists), {@code save}
-	 *             (create or replace box and parts of the zone) or {@code delete} (json = the zone name)
+	 *             (create or replace box and parts of the zone), {@code snapshot} (save the current build
+	 *             for survival, json = the zone name) or {@code delete} (json = the zone name)
 	 */
 	public record ZoneEditPayload(String op, String json) implements CustomPacketPayload {
 		public static final Type<ZoneEditPayload> TYPE = typeOf("zone_edit");
@@ -237,6 +239,32 @@ public final class Payloads {
 		public Type<ZoneEditPayload> type() {
 			return TYPE;
 		}
+	}
+
+	/**
+	 * Client to server (both servers): {@code show} (download and place) or {@code download} (only
+	 * save the file); json = {@code {"project", "version", "part"}}.
+	 */
+	public record LibraryAction(String op, String json) implements CustomPacketPayload {
+		public static final Type<LibraryAction> TYPE = typeOf("library_action");
+		public static final StreamCodec<FriendlyByteBuf, LibraryAction> CODEC = StreamCodec.of(
+			(buf, p) -> {
+				buf.writeUtf(p.op);
+				buf.writeUtf(p.json, 4000);
+			},
+			buf -> new LibraryAction(buf.readUtf(), buf.readUtf(4000)));
+
+		@Override
+		public Type<LibraryAction> type() {
+			return TYPE;
+		}
+	}
+
+	/** What a {@link LibraryAction} asks for. */
+	public static final class FileWish {
+		public String project = "";
+		public int version;
+		public String part = "";
 	}
 
 	// ------------------------------------------------------------------ helpers

@@ -1,6 +1,23 @@
-# MirrorForge 0.3.0 – Update and usage
+# MirrorForge 0.4.0 – Update and usage
 
 As of 2026-11-21 · Minecraft 1.21.10 · Fabric
+
+## What 0.4.0 adds
+
+- **One screen, no commands:** `/library` (or the Project library button in
+  Litematica's main menu) is the only way in. Every button is explained in
+  [`library.md`](library.md).
+- Projects are made from Litematica selections on the creative mirror; each
+  box is a section. **Save** keeps the current build for survival, **↓**
+  downloads the complete schematic, **Edit** + **Overwrite** changes a
+  project.
+- On survival **Show** places only what is still missing.
+- Shared placements work like Syncmatica: **Share** in Litematica's placement
+  list, the **Shared placements** screen in Litematica's main menu.
+- Everything is public; anyone may change or delete any project or shared
+  placement, and no player names are shown.
+- Removed: `/project`, `/share`, `/unshare`, `/placements`, the library chat
+  commands, `/mirrormatica`, the K key and the `[` `]` build step keys.
 
 ## What 0.3.0 adds
 
@@ -62,119 +79,17 @@ keep running next to it until every player has Mirrormatica; then remove it
 from the server and from the clients. With both on a client, shared
 placements show up twice.
 
-## Zones with Litematica (Mirrormatica)
+## Using it
 
-1. Take Litematica's tool (stick), Area Selection mode, and select the area:
-   one box for a simple zone, several boxes for build steps. Box names give the
-   order, e.g. `1 foundation`, `2 walls`. A box called `zone` sets the zone
-   explicitly; otherwise the zone is the box around all boxes.
-2. Press **K** → **My zones** → **+ New zone from selection**. The name comes
-   from the selection; choose the type:
-   - **Project**: protected and exportable, boxes become build steps.
-   - **Protected area**: only keeps the sync out, for every chunk it touches,
-     from bottom to top. No build steps, no exports. At most `maxAreaChunks`
-     chunks (default 1024).
-3. **Create**. The server checks name, size and overlaps; its answer shows at
-   the top of the menu.
-
-To change a zone: select it → **Edit in Litematica** (it becomes your
-Litematica selection), change it with the tool, then **Save selection here**.
-**Delete zone** asks once more before it deletes. Export buttons sit next to it.
-
-Without Mirrormatica: `/project protect <name> [from to]` makes a protected
-area; the other commands below still work.
-
-## Building on the mirror (commands)
-
-1. Stand at one corner and type `/project pos1`, at the opposite corner
-   `/project pos2` (or give coordinates: `/project pos1 100 64 -20`).
-2. `/project create iron-farm` creates the zone. Blue particles show its
-   outline. From now on the sync no longer writes into these chunks; the
-   survival state is kept in the background as the **base**.
-3. Build. Protection works per chunk: the whole chunk a zone touches is
-   protected.
-4. `/project export iron-farm` saves a version to the library. Every export is
-   **public right away**: everyone on both servers can find and download it.
-   `/unshare iron-farm` makes it private. A chat button downloads it right away.
-
-| Command | What it does |
-|---|---|
-| `/project pos1` / `pos2 [x y z]` | Set the selection corners |
-| `/project create <name> [from to]` | New zone from the selection (names: a-z, 0-9, `-`, `_`) |
-| `/project protect <name> [from to]` | New protected area (full height, no exports) |
-| `/project resize <name>` | Give the zone the current selection |
-| `/project list`, `info <name>`, `show <name>` | Your zones, details, outline |
-| `/project delete <name>` | Remove the zone; the blocks and exports stay |
-| `/project export <name> [delta] [split] [noair]` | Export a new version |
-| `/project part add <zone> <part> [from to]` | Mark the selection as a part (build step) |
-| `/project part layers <zone> <height>` | Split the zone into layers, bottom first |
-| `/project part list`, `remove`, `order <zone> <part> <n>` | Manage parts |
-
-Export options:
-
-- `delta`: only blocks that differ from survival. Unchanged blocks are left
-  empty (structure voids), removed blocks become "air goes here". Needs the
-  base to be complete (`/project info` shows it).
-- `noair`: with `delta`, leave removed blocks out instead of marking them.
-- `split`: also write one file per part, each with its own position.
-
-Parts must lie inside the zone and must not overlap. Blocks outside all parts
-are not exported (the export tells you how many).
-
-## Mirrormatica (client)
-
-- **`K`** opens the library menu (same as `/library`).
-- **`]`** / **`[`** show the next / previous build step of the selected
-  placement; after the last step all parts are shown again.
-- `/mirrormatica share` shares Litematica's selected placement with everyone.
-- `/mirrormatica place` moves the selected placement to the position stored in
-  its file.
-- `/mirrormatica step <n|next|prev|all>`, `/mirrormatica status`.
-
-Downloads land in `schematics/MirrorForge/<project>/` and are placed
-automatically. Shared placements land in `schematics/MirrorForge/shared/`.
-The position lives inside the `.litematic` (tag `MirrorForge`) and in a
-backup index at `config/mirrorforge/index.json`; there are no extra files
-next to the schematics. If you load a MirrorForge file through Litematica's
-own menu, Mirrormatica moves it to its spot. Placements only show in their own
-dimension.
-
-Shared placements behave like Syncmatica: everybody sees them; the owner (or
-an admin) moves, rotates or mirrors them in Litematica as usual and everyone
-sees the change. "Hide for me" in the menu only hides it on your client.
-
-## The `/library` menu
-
-| Tab | Shows | Buttons |
-|---|---|---|
-| Builds | Every export everyone can see | Download & place, older version, visible to everyone/only you, delete |
-| Placements | Shared placements of this server | Shown for me yes/no, remove for all (owner/admin); below the list: share my selected placement |
-| My zones (mirror only) | Your zones and protected areas | New zone from selection, edit in Litematica, save selection here, export, export changes, delete |
-
-The menu always starts with everything. The small **All** button next to the
-search box switches to **Mine** (only your own entries) and back. Server
-replies (errors too) show at the top right, since chat is hidden behind the
-menu.
-
-Without Mirrormatica, `/library` prints a list with coordinates in chat and
-`/placements` lists the shared placements.
-
-| Command | What it does |
-|---|---|
-| `/share <project> public` | Everyone can see it (the default for every export) |
-| `/share <project> <player>` | One more player can see it |
-| `/unshare <project> [player]` | Private again, or remove one player |
-| `/library describe <project> <text>` | Set a description |
-| `/library delete <project>` | Remove all exports of a project (owner or admin) |
-| `/library download <project> [version] [part]` | Download (needs Mirrormatica) |
-| `/placements`, `/placements remove <name>` | List or remove shared placements |
+See [`library.md`](library.md): how to open the library, create and change
+projects, what every button does on creative and on survival, and how shared
+placements work.
 
 On survival the library comes over MirrorLink. If the mirror is not connected,
 the library is unavailable there; shared placements still work.
 
 ## Good to know
 
-- Admins are op level 3. They see all zones and library entries.
 - The mirror keeps chunks loaded while it is paused (no players for 60 s);
   chunks that were loaded then wait in the inbox until someone is online or the
   mirror restarts. `/mirror status` shows them.

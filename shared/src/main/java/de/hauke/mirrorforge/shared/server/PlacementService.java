@@ -144,9 +144,6 @@ public final class PlacementService {
 		if (target == null) {
 			return Component.literal("No shared placement \"" + idOrName + "\".").withStyle(ChatFormatting.RED);
 		}
-		if (!who.admin() && !target.ownerUuid.equals(who.uuid())) {
-			return Component.literal("Only " + target.owner + " or an admin can remove \"" + target.name + "\".").withStyle(ChatFormatting.RED);
-		}
 		placements.remove(target);
 		deleteFileIfUnused(target.sha256);
 		save();
@@ -258,11 +255,6 @@ public final class PlacementService {
 	private synchronized void update(ServerPlayer player, PlayerRef who, SharedPlacement incoming) {
 		SharedPlacement target = find(incoming.id);
 		if (target == null) {
-			return;
-		}
-		if (!who.admin() && !target.ownerUuid.equals(who.uuid())) {
-			player.sendSystemMessage(Component.literal("Only " + target.owner + " or an admin can move \"" + target.name + "\".").withStyle(ChatFormatting.RED));
-			sendList(player); // undo the local change
 			return;
 		}
 		SharedPlacement clean = sanitize(incoming);

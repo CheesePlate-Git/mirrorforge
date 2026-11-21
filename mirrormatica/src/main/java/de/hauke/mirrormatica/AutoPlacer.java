@@ -116,7 +116,7 @@ public final class AutoPlacer {
 		lastPlaced = placement;
 		LOGGER.info("Placed {} at {}", name, origin.toShortString());
 		Mirrormatica.chat(Component.literal("Placed " + name + " at " + origin.getX() + " " + origin.getY() + " " + origin.getZ()
-			+ (entry.parts.size() > 1 ? ". " + entry.parts.size() + " build steps: use the step keys or /mirrormatica step next." : ".")
+			+ "."
 			+ (currentDimension().equals(entry.dimension) ? "" : " It shows up in " + entry.dimension + "."))
 			.withStyle(ChatFormatting.GREEN));
 		return placement;

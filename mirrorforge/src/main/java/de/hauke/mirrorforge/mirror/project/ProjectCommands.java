@@ -236,6 +236,7 @@ public final class ProjectCommands {
 				case "create", "save" -> saveZone(PlayerRef.of(player), player.level(), player,
 					LibraryData.GSON.fromJson(payload.json(), ZoneEdit.class), payload.op().equals("create"));
 				case "delete" -> deleteZone(PlayerRef.of(player), payload.json());
+				case "snapshot" -> snapshot(player, payload.json());
 				default -> "!Unknown zone operation \"" + payload.op() + "\".";
 			};
 		} catch (RuntimeException e) {
@@ -266,9 +267,6 @@ public final class ProjectCommands {
 		if (existing != null) {
 			if (createOnly) {
 				return "!A zone called \"" + name + "\" already exists.";
-			}
-			if (!who.admin() && !existing.ownerUuid.equals(who.uuid())) {
-				return "!The name \"" + name + "\" belongs to a zone of " + existing.owner + ". Pick another name.";
 			}
 			if (!existing.dimension.equals(dimension)) {
 				return "!\"" + name + "\" is in " + existing.dimension + ". Go there to change it.";
@@ -364,7 +362,7 @@ public final class ProjectCommands {
 			return (existing == null ? "Protected area \"" + name + "\" created" : "Updated protected area \"" + name + "\"")
 				+ ": " + saved.chunks().size() + " chunks, full height. The sync never changes anything there.";
 		}
-		String steps = p.parts.isEmpty() ? "" : " with " + p.parts.size() + " build steps";
+		String steps = p.parts.isEmpty() ? "" : " with " + p.parts.size() + (p.parts.size() == 1 ? " section" : " sections");
 		return (existing == null ? "Created zone \"" + name + "\"" : "Updated zone \"" + name + "\"") + steps + ": " + saved.describe()
 			+ ". The sync no longer overwrites it.";
 	}
@@ -382,17 +380,58 @@ public final class ProjectCommands {
 			Math.max(a.maxX(), b.maxX()), Math.max(a.maxY(), b.maxY()), Math.max(a.maxZ(), b.maxZ()));
 	}
 
+	/**
+	 * "Save" in the menu: keeps the current build as the new state for survival. Writes a full copy
+	 * (for downloads) and, once the survival state is known, a delta (what survival still needs),
+	 * both with one file per section.
+	 */
+	private String snapshot(ServerPlayer player, String rawName) {
+		Project p = projects.get(rawName);
+		if (p == null) {
+			return "!There is no project called \"" + rawName + "\".";
+		}
+		if (p.isArea()) {
+			return "Saved \"" + p.name + "\".";
+		}
+		ServerLevel level = player.level().getServer().getLevel(net.minecraft.resources.ResourceKey.create(
+			net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(p.dimension)));
+		if (level == null) {
+			return "!The dimension " + p.dimension + " does not exist here.";
+		}
+		try {
+			long start = System.currentTimeMillis();
+			exporter.export(level, p, new Exporter.Options(false, true, true));
+			String survival;
+			try {
+				exporter.export(level, p, new Exporter.Options(true, true, true));
+				survival = " Survival can see it now.";
+			} catch (Exporter.ExportException e) {
+				survival = " Survival will only see what is missing once its state of this area has arrived.";
+			}
+			projects.changed();
+			LOGGER.info("{} saved {} ({} ms)", player.getName().getString(), p.name, System.currentTimeMillis() - start);
+			return "Saved \"" + p.name + "\"." + survival;
+		} catch (Exporter.ExportException e) {
+			return "!" + e.getMessage();
+		} catch (IOException | RuntimeException e) {
+			LOGGER.error("Saving {} failed", p.name, e);
+			return "!Saving failed: " + e.getMessage();
+		}
+	}
+
 	private String deleteZone(PlayerRef who, String rawName) {
 		Project p = projects.get(rawName);
-		if (p == null || (!who.admin() && !p.ownerUuid.equals(who.uuid()))) {
-			return "!You have no zone called \"" + rawName + "\".";
+		if (p == null) {
+			return "!There is no zone called \"" + rawName + "\".";
 		}
 		projects.remove(p);
+		if (!p.isArea()) {
+			library.actionNow(who, "delete", List.of(p.name));
+		}
 		base.prune(p.dimension, projects.protectedChunks(p.dimension));
 		onZonesChanged.run();
 		LOGGER.info("{} deleted zone {}", who.name(), p.name);
-		return "Deleted \"" + p.name + "\". The blocks stay, but the sync can overwrite them again."
-			+ (p.isArea() ? "" : " Its exports stay in the library.");
+		return "Deleted \"" + p.name + "\". The blocks stay, but the sync can overwrite them again.";
 	}
 
 	private static int reply(CommandSourceStack source, String result) {
@@ -420,7 +459,7 @@ public final class ProjectCommands {
 	private int list(CommandContext<CommandSourceStack> ctx) {
 		CommandSourceStack source = ctx.getSource();
 		PlayerRef who = PlayerRef.of(source);
-		List<Project> visible = who.admin() ? projects.all() : projects.ownedBy(who.uuid());
+		List<Project> visible = projects.all();
 		if (visible.isEmpty()) {
 			source.sendSuccess(() -> Component.literal("No zones yet. Create one with /project pos1, /project pos2 and /project create <name>."), false);
 			return 1;
@@ -432,7 +471,7 @@ public final class ProjectCommands {
 					.withHoverEvent(new HoverEvent.ShowText(Component.literal("Show details"))))
 				.append(Component.literal(" " + (p.isArea() ? "protected area, " + p.box().chunks().size() + " chunks"
 					: p.box().describe() + ", " + p.parts.size() + " parts, " + p.versions + " exports")
-					+ (who.admin() ? ", by " + p.owner : "")).withStyle(ChatFormatting.GRAY));
+					+ ", by " + p.owner).withStyle(ChatFormatting.GRAY));
 			source.sendSuccess(() -> line, false);
 		}
 		return 1;
@@ -474,7 +513,7 @@ public final class ProjectCommands {
 
 	private int export(CommandContext<CommandSourceStack> ctx, String optionText) {
 		CommandSourceStack source = ctx.getSource();
-		Project p = ownProject(source, StringArgumentType.getString(ctx, "name"));
+		Project p = visibleProject(source, StringArgumentType.getString(ctx, "name"));
 		if (p == null) {
 			return 0;
 		}
@@ -669,7 +708,17 @@ public final class ProjectCommands {
 
 	// ------------------------------------------------------------------ helpers
 
+	/** Any zone: everyone can see and export every project. */
 	private Project visibleProject(CommandSourceStack source, String name) {
+		Project p = projects.get(name);
+		if (p == null) {
+			fail(source, "There is no zone called \"" + name + "\". See /project list.");
+		}
+		return p;
+	}
+
+	/** A zone the player may change: their own, or any for admins. */
+	private Project ownProject(CommandSourceStack source, String name) {
 		Project p = projects.get(name);
 		PlayerRef who = PlayerRef.of(source);
 		if (p == null || (!who.admin() && !p.ownerUuid.equals(who.uuid()))) {
@@ -677,10 +726,6 @@ public final class ProjectCommands {
 			return null;
 		}
 		return p;
-	}
-
-	private Project ownProject(CommandSourceStack source, String name) {
-		return visibleProject(source, name);
 	}
 
 	private static int fail(CommandSourceStack source, String message) {

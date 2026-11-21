@@ -6,7 +6,9 @@
 	"client": [
 		"OverlayTypeMixin",
 		"MaterialCacheMixin",
-		"PlacementManagerMixin"
+		"PlacementManagerMixin",
+		"LitematicaMainMenuMixin",
+		"PlacementEntryMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

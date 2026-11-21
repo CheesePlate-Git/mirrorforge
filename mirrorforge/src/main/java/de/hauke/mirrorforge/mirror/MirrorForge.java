@@ -79,7 +79,6 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		});
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
 			registerCommands(dispatcher);
-			ProjectCommands.register(dispatcher, () -> projectCommands);
 			LibraryCommands.register(dispatcher, () -> libraryCommands);
 		});
 		ClientNet.init(Payloads.ROLE_MIRROR, player -> {
@@ -207,10 +206,10 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		}
 	}
 
-	/** Called on the server thread for players on the mirror: their zones (all zones for admins). */
+	/** Called on the server thread for players on the mirror: every zone: projects are visible to everyone. */
 	private static List<ProjectView> projectViews(PlayerRef who) {
 		List<ProjectView> views = new ArrayList<>();
-		for (Project p : who.admin() ? projects.all() : projects.ownedBy(who.uuid())) {
+		for (Project p : projects.all()) {
 			views.add(p.view(base.missingCount(p.dimension, p.box())));
 		}
 		return views;
