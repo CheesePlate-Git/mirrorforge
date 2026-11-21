@@ -19,3 +19,15 @@ dependencies {
 	modImplementation "maven.modrinth:malilib:${rootProject.malilib_version}"
 	modImplementation "maven.modrinth:litematica:${rootProject.litematica_version}"
 }
+
+// A second dev client (own folder, own name) for multiplayer tests: ./gradlew :mirrormatica:runClient2
+loom {
+	runs {
+		client2 {
+			client()
+			name = "Second client"
+			runDir = "run2"
+			programArgs "--username", "Builder2"
+		}
+	}
+}

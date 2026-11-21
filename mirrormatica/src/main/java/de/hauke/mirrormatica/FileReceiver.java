@@ -60,6 +60,11 @@ final class FileReceiver {
 				Path file = AutoPlacer.folder("shared").resolve(part.key().substring(0, 8) + "-" + Hashing.safeFileName(part.fileName()));
 				write(file, data);
 				SharedSync.onFile(part.key(), file);
+			} else if ("download".equals(part.kind())) {
+				Path file = AutoPlacer.folder(part.folder()).resolve(Hashing.safeFileName(part.fileName()));
+				write(file, data);
+				Mirrormatica.chat(Component.literal("Downloaded to schematics/MirrorForge/" + file.getParent().getFileName() + "/"
+					+ file.getFileName()).withStyle(ChatFormatting.GREEN));
 			} else if ("library".equals(part.kind())) {
 				Path file = AutoPlacer.folder(part.folder()).resolve(Hashing.safeFileName(part.fileName()));
 				write(file, data);

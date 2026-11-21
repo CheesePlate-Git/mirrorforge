@@ -93,11 +93,8 @@ public final class ZoneSelections {
 			edit.min = min(zoneBox);
 			edit.max = max(zoneBox);
 		}
-		if (parts.size() == 1 && zoneBox == null) {
-			// One box: that is the zone, without build steps.
-			edit.min = min(parts.get(0));
-			edit.max = max(parts.get(0));
-		} else {
+		{
+			// Every box is a section; a single box becomes one section named like the selection.
 			Set<String> used = new HashSet<>();
 			int fallback = 0;
 			for (Box b : parts) {
@@ -111,7 +108,7 @@ public final class ZoneSelections {
 					p.order = 1000 + fallback;
 				}
 				fallback++;
-				String name = cleanName(raw, "part" + fallback);
+				String name = cleanName(raw, parts.size() == 1 && !edit.name.isEmpty() ? edit.name : "section" + fallback);
 				String unique = name;
 				for (int i = 2; used.contains(unique); i++) {
 					unique = name.substring(0, Math.min(name.length(), 28)) + "-" + i;
@@ -151,7 +148,7 @@ public final class ZoneSelections {
 					hit &= a.min[k] <= b.max[k] && a.max[k] >= b.min[k];
 				}
 				if (hit) {
-					return "The boxes \"" + a.name + "\" and \"" + b.name + "\" overlap. Build steps must not overlap.";
+					return "The boxes \"" + a.name + "\" and \"" + b.name + "\" overlap. Sections must not overlap.";
 				}
 			}
 		}
@@ -275,7 +272,107 @@ public final class ZoneSelections {
 		manager.setCurrentSelection(id);
 		DataManager.setToolMode(ToolMode.AREA_SELECTION);
 		Mirrormatica.chat(Component.literal("\"" + zone.name + "\" is now your Litematica selection. Change it with the tool, then press "
-			+ "\"Save selection here\" in the menu (K).").withStyle(ChatFormatting.GREEN));
+			+ "Save in the project library.").withStyle(ChatFormatting.GREEN));
+	}
+
+	/** The project as an edit, with its sections. A project without sections gets its box as one section. */
+	private static ZoneEdit editOf(ProjectView zone) {
+		ZoneEdit edit = new ZoneEdit();
+		edit.name = zone.name;
+		edit.kind = zone.kind;
+		edit.min = zone.min.clone();
+		edit.max = zone.max.clone();
+		for (ProjectView.Part v : zone.parts) {
+			ZoneEdit.Part p = new ZoneEdit.Part();
+			p.name = v.name;
+			p.order = v.order;
+			p.min = v.min.clone();
+			p.max = v.max.clone();
+			edit.parts.add(p);
+		}
+		if (edit.parts.isEmpty() && !ZoneEdit.KIND_AREA.equals(zone.kind)) {
+			ZoneEdit.Part p = new ZoneEdit.Part();
+			p.name = zone.name;
+			p.order = 1;
+			p.min = zone.min.clone();
+			p.max = zone.max.clone();
+			edit.parts.add(p);
+		}
+		return edit;
+	}
+
+	/**
+	 * Adds every box of the current Litematica selection as a new section of {@code zone}, after its
+	 * existing sections. The project grows to fit them. Returns false if nothing was sent.
+	 */
+	public static boolean addSections(ProjectView zone) {
+		Preview preview = current();
+		if (preview.edit() == null) {
+			Mirrormatica.chat(Component.literal(preview.error()).withStyle(ChatFormatting.RED));
+			return false;
+		}
+		ZoneEdit edit = editOf(zone);
+		Set<String> used = new HashSet<>();
+		int order = 0;
+		for (ZoneEdit.Part p : edit.parts) {
+			used.add(p.name);
+			order = Math.max(order, p.order);
+		}
+		List<ZoneEdit.Part> added = preview.edit().parts;
+		if (added.isEmpty() && preview.edit().min != null) {
+			ZoneEdit.Part p = new ZoneEdit.Part();
+			p.min = preview.edit().min;
+			p.max = preview.edit().max;
+			added = List.of(p);
+		}
+		int before = edit.parts.size();
+		for (ZoneEdit.Part p : added) {
+			if (edit.parts.stream().anyMatch(o -> java.util.Arrays.equals(o.min, p.min) && java.util.Arrays.equals(o.max, p.max))) {
+				continue; // already a section
+			}
+			String base = p.name.isEmpty() || p.name.equals(zone.name) ? "section" + (edit.parts.size() + 1) : p.name;
+			String unique = base;
+			for (int i = 2; used.contains(unique); i++) {
+				unique = base.substring(0, Math.min(base.length(), 28)) + "-" + i;
+			}
+			used.add(unique);
+			p.name = unique;
+			p.order = ++order;
+			edit.parts.add(p);
+			for (int i = 0; i < 3; i++) {
+				edit.min[i] = Math.min(edit.min[i], p.min[i]);
+				edit.max[i] = Math.max(edit.max[i], p.max[i]);
+			}
+		}
+		if (edit.parts.size() == before) {
+			Mirrormatica.chat(Component.literal("Every box of your selection is already a section of " + zone.name
+				+ ". Add a new box with Litematica's tool first.").withStyle(ChatFormatting.RED));
+			return false;
+		}
+		String overlap = overlap(edit.parts);
+		if (overlap != null) {
+			Mirrormatica.chat(Component.literal(overlap).withStyle(ChatFormatting.RED));
+			return false;
+		}
+		return send("save", LibraryData.GSON.toJson(edit));
+	}
+
+	/** Name of Litematica's current area selection, or "" if there is none. */
+	public static String currentSelectionName() {
+		AreaSelection selection = DataManager.getSelectionManager().getCurrentSelection();
+		return selection == null || selection.getName() == null ? "" : selection.getName();
+	}
+
+	/** Asks the mirror to keep the project's current build as the new state for survival. */
+	public static boolean snapshot(String name) {
+		return send("snapshot", name);
+	}
+
+	/** Removes one section; the project keeps its box, so its protection does not change. */
+	public static boolean removeSection(ProjectView zone, String section) {
+		ZoneEdit edit = editOf(zone);
+		edit.parts.removeIf(p -> p.name.equals(section));
+		return send("save", LibraryData.GSON.toJson(edit));
 	}
 
 	private static Box box(int[] min, int[] max, String name) {

@@ -159,7 +159,21 @@ public final class SharedSync {
 
 	/** Shares Litematica's selected placement with everyone on the server. */
 	public static void shareSelected() {
-		SchematicPlacement placement = DataManager.getSchematicPlacementManager().getSelectedSchematicPlacement();
+		share(DataManager.getSchematicPlacementManager().getSelectedSchematicPlacement());
+	}
+
+	/** The shared id of a placement, or null if it is not shared. */
+	public static String idOf(SchematicPlacement placement) {
+		for (Map.Entry<String, Managed> e : MANAGED.entrySet()) {
+			if (e.getValue().placement == placement) {
+				return e.getKey();
+			}
+		}
+		return null;
+	}
+
+	/** Shares a placement with everyone on the server (the Share button in Litematica's placement list). */
+	public static void share(SchematicPlacement placement) {
 		if (placement == null) {
 			Mirrormatica.chat(Component.literal("Select a placement in Litematica first.").withStyle(ChatFormatting.RED));
 			return;
@@ -272,7 +286,7 @@ public final class SharedSync {
 			return;
 		}
 		BlockPos origin = new BlockPos(m.info.origin[0], m.info.origin[1], m.info.origin[2]);
-		SchematicPlacement placement = SchematicPlacement.createFor(schematic, origin, m.info.name + " (" + m.info.owner + ")", true, true);
+		SchematicPlacement placement = SchematicPlacement.createFor(schematic, origin, m.info.name, true, true);
 		placement.setShouldBeSaved(false);
 		creating = true;
 		try {

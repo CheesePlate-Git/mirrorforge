@@ -41,7 +41,8 @@ public final class LibraryItem {
 	}
 
 	public boolean canSee(String playerUuid, String playerName, boolean admin) {
-		return admin || isPublic() || ownerUuid.equals(playerUuid) || isSharedWith(playerName);
+		// Everything in the library is visible to everyone (no private projects).
+		return true;
 	}
 
 	public LibraryVersion latest() {

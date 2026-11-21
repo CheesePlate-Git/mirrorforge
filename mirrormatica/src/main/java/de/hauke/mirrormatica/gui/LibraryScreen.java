@@ -1,463 +1,416 @@
 package de.hauke.mirrormatica.gui;
 
+import de.hauke.mirrorforge.shared.Hashing;
 import de.hauke.mirrorforge.shared.model.LibraryData;
 import de.hauke.mirrorforge.shared.model.LibraryItem;
 import de.hauke.mirrorforge.shared.model.LibraryVersion;
 import de.hauke.mirrorforge.shared.model.ProjectView;
-import de.hauke.mirrorforge.shared.model.SharedPlacement;
 import de.hauke.mirrorforge.shared.model.ZoneEdit;
 import de.hauke.mirrorforge.shared.net.Payloads;
+import de.hauke.mirrormatica.AutoPlacer;
 import de.hauke.mirrormatica.Mirrormatica;
-import de.hauke.mirrormatica.SharedSync;
 import de.hauke.mirrormatica.ZoneSelections;
+import fi.dy.masa.litematica.data.DataManager;
+import fi.dy.masa.litematica.schematic.placement.SchematicPlacement;
+import fi.dy.masa.litematica.schematic.placement.SchematicPlacementManager;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 
 /**
- * The {@code /library} menu with three tabs: Builds (exports in the library), Placements (shared
- * placements, what Syncmatica showed) and My zones (on the mirror). The list is on the left, the
- * selected entry with its few buttons on the right. Actions run the normal commands or the
- * Mirrormatica network calls, so the server checks every permission.
+ * The project library: one screen, opened with {@code /library} or from Litematica's main menu.
+ * Every project of every player as one schematic (its sections are Litematica sub-regions). On the creative mirror a
+ * project is a zone: Save keeps the current build for survival, Edit makes it the Litematica
+ * selection, the bar at the bottom creates a project from the current selection. On survival
+ * the same saved projects are listed; Show only shows what survival still needs.
  */
 public final class LibraryScreen extends Screen {
-	private enum Tab {
-		BUILDS("Builds"), PLACEMENTS("Placements"), ZONES("My zones");
-
-		final String label;
-
-		Tab(String label) {
-			this.label = label;
-		}
-	}
-
-	private static final int ROW = 22;
-	private static final int TOP = 58;
+	private static final int ROW = 20;
+	private static final int TOP = 44;
 	private static final int WHITE = 0xFFFFFFFF;
 	private static final int GRAY = 0xFFAAAAAA;
+	private static final int DARK = 0xFF777777;
 	private static final int AQUA = 0xFF55FFFF;
 	private static final int GOLD = 0xFFFFAA00;
 	private static final int RED = 0xFFFF5555;
+	private static final int GREEN = 0xFF55FF55;
 
-	private static Tab tab = Tab.BUILDS;
 	private static String search = "";
-	private static String selectedKey = "";
-	private static int versionOffset;
-	/** Small toggle next to the search box: everything (default) or only your own entries. */
-	private static boolean onlyMine;
-	/** My zones: the right side shows "new zone from selection" instead of a zone. */
-	private static boolean creating;
 	private static String newName = "";
-	private static String newKind = ZoneEdit.KIND_PROJECT;
+	private static boolean newArea;
+	/** A project sent with "Create"; once the server lists it, it becomes the Litematica selection. */
+	private static String pendingCreate = "";
 
-	private EditBox searchBox;
 	private int scroll;
-	private boolean confirmDelete;
-	/** Number of button rows on the right; the details panel ends above them. */
-	private int actionRows;
+	/** Key of the delete button that was clicked once and now asks "Delete?". */
+	private String armedDelete = "";
 	private ZoneSelections.Preview preview;
-	/** The zone just sent with "Create"; once the server lists it, the menu shows it. */
-	private static String pendingName = "";
-	/** The last server message while the menu is open (chat is hidden behind it). */
 	private Component status;
+	/** Buttons drawn in the last frame, for clicks. */
+	private final List<Hit> hits = new ArrayList<>();
 
 	public LibraryScreen() {
-		super(Component.literal("MirrorForge"));
+		super(Component.literal("Project library"));
 	}
 
 	/** New data arrived from the server. */
 	public void refresh() {
-		confirmDelete = false;
-		if (creating && !pendingName.isEmpty()) {
-			for (ProjectView p : Mirrormatica.library().projects) {
-				if (p.name.equals(pendingName)) {
-					creating = false;
-					selectedKey = pendingName;
-					newName = "";
-					break;
-				}
+		if (!pendingCreate.isEmpty()) {
+			Entry e = entry(pendingCreate);
+			if (e != null && e.zone != null) {
+				pendingCreate = "";
+				ZoneSelections.edit(e.zone);
 			}
 		}
 		rebuildWidgets();
 	}
 
-	/** A chat message from the server arrived while the menu is open. */
+	/** A message from the server or from Mirrormatica while the library is open (chat is hidden). */
 	public void status(Component message) {
 		status = message;
 	}
 
-	// ------------------------------------------------------------------ layout
+	// ------------------------------------------------------------------ data
 
-	private int listLeft() {
-		return 10;
-	}
-
-	private int listRight() {
-		return width / 2 - 5;
-	}
-
-	private int detailLeft() {
-		return width / 2 + 5;
-	}
-
-	private int detailRight() {
-		return width - 10;
-	}
-
-	private int listBottom() {
-		return height - 34;
-	}
-
-	/** Button row {@code index} on the right, counted from the bottom (1 = just above Close). */
-	private int actionY(int index) {
-		return height - 26 - 24 * index;
-	}
-
-	@Override
-	protected void init() {
-		LibraryData data = Mirrormatica.library();
-		boolean mirror = Payloads.ROLE_MIRROR.equals(data.role);
-		if (tab == Tab.ZONES && !mirror) {
-			tab = Tab.BUILDS;
+	/** One project: the zone (mirror only) and/or its saved states in the library. */
+	private record Entry(String name, ProjectView zone, LibraryItem item) {
+		boolean area() {
+			return zone != null && ZoneEdit.KIND_AREA.equals(zone.kind);
 		}
-		actionRows = 0;
 
-		int x = 10;
-		for (Tab t : Tab.values()) {
-			if (t == Tab.ZONES && !mirror) {
+		/** Newest saved state: the full copy, or (survival) what survival still needs. */
+		LibraryVersion version(boolean delta) {
+			if (item == null) {
+				return null;
+			}
+			for (int i = item.versions.size() - 1; i >= 0; i--) {
+				if (item.versions.get(i).delta == delta) {
+					return item.versions.get(i);
+				}
+			}
+			return delta ? version(false) : null;
+		}
+
+		List<String> sections() {
+			List<String> list = new ArrayList<>();
+			if (zone != null) {
+				List<ProjectView.Part> parts = new ArrayList<>(zone.parts);
+				parts.sort(Comparator.comparingInt(p -> p.order));
+				for (ProjectView.Part p : parts) {
+					list.add(p.name);
+				}
+			} else if (version(false) != null) {
+				for (String region : version(false).parts) {
+					list.add(region.replaceFirst("^\\d+ ", ""));
+				}
+			}
+			return list;
+		}
+	}
+
+	private static List<Entry> entries() {
+		LibraryData data = Mirrormatica.library();
+		Map<String, Entry> map = new LinkedHashMap<>();
+		for (ProjectView p : data.projects) {
+			map.put(p.name, new Entry(p.name, p, null));
+		}
+		for (LibraryItem item : data.items) {
+			Entry e = map.get(item.project);
+			map.put(item.project, new Entry(item.project, e == null ? null : e.zone, item));
+		}
+		List<Entry> list = new ArrayList<>(map.values());
+		list.sort(Comparator.comparing(Entry::name));
+		return list;
+	}
+
+	private static Entry entry(String name) {
+		for (Entry e : entries()) {
+			if (e.name.equals(name)) {
+				return e;
+			}
+		}
+		return null;
+	}
+
+	private static boolean onMirror() {
+		return Payloads.ROLE_MIRROR.equals(Mirrormatica.library().role);
+	}
+
+	// ------------------------------------------------------------------ show / hide / download
+
+	/** Placements in Litematica that show this project (section ""), any saved state. */
+	private static List<SchematicPlacement> shown(String project, String section) {
+		Path folder = AutoPlacer.folder(project).toAbsolutePath().normalize();
+		String q = Pattern.quote(Hashing.safeFileName(project) + "-");
+		Pattern pattern = section.isEmpty()
+			? Pattern.compile(q + "v\\d+(-delta)?\\.litematic")
+			: Pattern.compile(q + "v\\d+(-delta)?-\\d+-" + Pattern.quote(Hashing.safeFileName(section).replace(' ', '-')) + "\\.litematic");
+		List<SchematicPlacement> list = new ArrayList<>();
+		for (SchematicPlacement p : DataManager.getSchematicPlacementManager().getAllSchematicsPlacements()) {
+			Path file = p.getSchematicFile();
+			if (file != null && folder.equals(file.toAbsolutePath().normalize().getParent())
+				&& pattern.matcher(file.getFileName().toString()).matches()) {
+				list.add(p);
+			}
+		}
+		return list;
+	}
+
+	private void hide(String project, String section) {
+		SchematicPlacementManager manager = DataManager.getSchematicPlacementManager();
+		for (SchematicPlacement p : shown(project, section)) {
+			manager.removeSchematicPlacement(p);
+		}
+	}
+
+	private void show(Entry e, String section) {
+		LibraryVersion v = e.version(!onMirror());
+		hide(e.name, section);
+		fileAction("show", e.name, v.version, section);
+		status = Component.literal("Loading " + e.name + (section.isEmpty() ? "" : " / " + section) + "...").withStyle(ChatFormatting.GRAY);
+	}
+
+	private static void fileAction(String op, String project, int version, String section) {
+		Payloads.FileWish wish = new Payloads.FileWish();
+		wish.project = project;
+		wish.version = version;
+		wish.part = section;
+		ClientPlayNetworking.send(new Payloads.LibraryAction(op, LibraryData.GSON.toJson(wish)));
+	}
+
+	// ------------------------------------------------------------------ rows
+
+	private record Row(Entry entry, String section) {
+		boolean isProject() {
+			return section == null;
+		}
+	}
+
+	private record Action(String label, int color, String tooltip, Runnable run) {
+	}
+
+	private record Hit(int x0, int y0, int x1, int y1, Runnable run) {
+	}
+
+	private List<Row> rows() {
+		String filter = search.toLowerCase(Locale.ROOT).trim();
+		List<Row> rows = new ArrayList<>();
+		for (Entry e : entries()) {
+			boolean visible = onMirror() ? true : e.item != null && !e.item.versions.isEmpty();
+			if (!visible || (!filter.isEmpty() && !e.name.toLowerCase(Locale.ROOT).contains(filter))) {
 				continue;
 			}
-			Button b = Button.builder(Component.literal(t.label), btn -> {
-				tab = t;
-				selectedKey = "";
-				creating = false;
-				scroll = 0;
-				rebuildWidgets();
-			}).bounds(x, 8, 90, 20).build();
-			b.active = tab != t;
-			addRenderableWidget(b);
-			x += 94;
+			rows.add(new Row(e, null));
 		}
-		addRenderableWidget(Button.builder(Component.literal("↻"), b -> ClientPlayNetworking.send(new Payloads.LibraryRequest()))
-			.bounds(width - 30, 8, 20, 20).tooltip(Tooltip.create(Component.literal("Refresh"))).build());
-
-		boolean filterable = tab != Tab.ZONES;
-		int toggleWidth = filterable ? 40 : 0;
-		searchBox = new EditBox(font, listLeft(), 34, listRight() - listLeft() - toggleWidth, 18, Component.literal("Search"));
-		searchBox.setHint(Component.literal("Search...").withStyle(ChatFormatting.DARK_GRAY));
-		searchBox.setValue(search);
-		searchBox.setResponder(text -> {
-			search = text;
-			scroll = 0;
-		});
-		addRenderableWidget(searchBox);
-		if (filterable) {
-			addRenderableWidget(Button.builder(Component.literal(onlyMine ? "Mine" : "All"), b -> {
-				onlyMine = !onlyMine;
-				scroll = 0;
-				rebuildWidgets();
-			}).bounds(listRight() - toggleWidth + 2, 33, toggleWidth - 2, 20)
-				.tooltip(Tooltip.create(Component.literal(onlyMine
-					? "Showing only your own entries. Click to show everything."
-					: "Showing everything. Click to show only your own entries.")))
-				.build());
-		}
-
-		addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose()).bounds(width - 70, height - 26, 60, 20).build());
-		switch (tab) {
-			case BUILDS -> initBuildActions();
-			case PLACEMENTS -> initPlacementActions();
-			case ZONES -> initZoneActions();
-		}
+		return rows;
 	}
 
-	/** Adds a button in row {@code row} (from the bottom); {@code col} 0 or 1 of {@code cols}. */
-	private Button action(int row, int col, int cols, String label, String tooltip, Button.OnPress onPress) {
-		int left = detailLeft();
-		int full = detailRight() - left;
-		int w = cols == 1 ? full : (full - 4) / 2;
-		Button.Builder builder = Button.builder(Component.literal(label), onPress).bounds(left + col * (w + 4), actionY(row), w, 20);
-		if (tooltip != null) {
-			builder.tooltip(Tooltip.create(Component.literal(tooltip)));
-		}
-		Button b = builder.build();
-		addRenderableWidget(b);
-		actionRows = Math.max(actionRows, row);
-		return b;
-	}
-
-	/** A button below the list (bottom left), for the tab's main "new" action. */
-	private void listButton(String label, String tooltip, Button.OnPress onPress) {
-		addRenderableWidget(Button.builder(Component.literal(label), onPress).bounds(listLeft(), height - 26, listRight() - listLeft(), 20)
-			.tooltip(Tooltip.create(Component.literal(tooltip))).build());
-	}
-
-	private void deleteButton(int row, int col, int cols, String label, Runnable onConfirm) {
-		action(row, col, cols, confirmDelete ? "Really " + label.toLowerCase(Locale.ROOT) + "?" : label, null, b -> {
-			if (confirmDelete) {
-				onConfirm.run();
-				selectedKey = "";
+	private String meta(Row row) {
+		Entry e = row.entry;
+		if (!row.isProject()) {
+			if (e.zone != null) {
+				for (ProjectView.Part p : e.zone.parts) {
+					if (p.name.equals(row.section)) {
+						return (p.max[0] - p.min[0] + 1) + "×" + (p.max[1] - p.min[1] + 1) + "×" + (p.max[2] - p.min[2] + 1);
+					}
+				}
 			}
-			confirmDelete = !confirmDelete;
-			rebuildWidgets();
-		});
+			return "";
+		}
+		if (e.area()) {
+			int chunks = ((e.zone.max[0] >> 4) - (e.zone.min[0] >> 4) + 1) * ((e.zone.max[2] >> 4) - (e.zone.min[2] >> 4) + 1);
+			return "protected · " + chunks + " chunks";
+		}
+		int n = e.sections().size();
+		String text = n + (n == 1 ? " section" : " sections");
+		if (onMirror()) {
+			LibraryVersion saved = e.version(false);
+			return text + (saved == null ? " · not saved yet" : " · saved " + ago(saved.created));
+		}
+		LibraryVersion v = e.version(true);
+		return text + (v != null && v.delta ? " · " + v.blockCount + " blocks to build" : "");
 	}
 
-	private void initBuildActions() {
-		LibraryItem item = selectedItem();
-		if (item == null || item.versions.isEmpty()) {
-			return;
+	private static String ago(long time) {
+		long minutes = Math.max(0, (System.currentTimeMillis() - time) / 60_000);
+		if (minutes < 1) {
+			return "just now";
 		}
-		LibraryVersion v = selectedVersion(item);
-		int row = 1;
-		if (item.canEdit) {
-			action(row, 0, 2, "Visible to: " + (item.isPublic() ? "everyone" : "only you"),
-				item.isPublic() ? "Click to make it private." : "Click to show it to everyone.",
-				b -> command(item.isPublic() ? "unshare \"" + item.project + "\"" : "share \"" + item.project + "\" public"));
-			deleteButton(row, 1, 2, "Delete", () -> command("library delete \"" + item.project + "\""));
-			row++;
+		if (minutes < 60) {
+			return minutes + " min ago";
 		}
-		if (item.versions.size() > 1) {
-			boolean latest = v == item.latest();
-			action(row, 0, 1, "Version " + v.version + (latest ? " (latest)" : "") + "  ▸", "Click for an older version.", b -> {
-				versionOffset = (versionOffset + 1) % item.versions.size();
+		long hours = minutes / 60;
+		return hours < 24 ? hours + " h ago" : hours / 24 + " d ago";
+	}
+
+	/** The buttons of a row, right to left. */
+	private List<Action> actions(Row row) {
+		Entry e = row.entry;
+		List<Action> list = new ArrayList<>();
+		String section = row.isProject() ? "" : row.section;
+		String key = e.name + "/" + section;
+		if (row.isProject() && onMirror() && e.zone != null) {
+			boolean armed = armedDelete.equals(key);
+			list.add(new Action(armed ? "Delete?" : "✕", RED, armed ? "Click again to delete it for everyone" : "Delete this project", () -> {
+				if (armed) {
+					ZoneSelections.delete(e.name);
+					armedDelete = "";
+				} else {
+					armedDelete = key;
+				}
+			}));
+		}
+		if (!e.area()) {
+			LibraryVersion full = e.version(false);
+			boolean saved = full != null && (section.isEmpty() || hasPart(full, section));
+			list.add(new Action("↓", saved ? WHITE : DARK, "Download the complete schematic into your schematics folder", () -> {
+				if (saved) {
+					fileAction("download", e.name, full.version, section);
+				} else {
+					status = Component.literal("Save the project first.").withStyle(ChatFormatting.RED);
+				}
+			}));
+		}
+		if (row.isProject() && onMirror() && e.zone != null) {
+			list.add(new Action("Edit", WHITE, "Load it as your Litematica selection. Change the boxes in the Area Editor, then press Overwrite below", () -> {
+				ZoneSelections.edit(e.zone);
+				newName = e.name;
+				newArea = e.area();
 				rebuildWidgets();
-			});
-			row++;
-		}
-		action(row, 0, 1, "Download & place", "Downloads it and places it at its spot in Litematica.",
-			b -> command("library download \"" + item.project + "\" " + v.version));
-	}
-
-	private void initPlacementActions() {
-		listButton("Share my selected placement", "Shares the placement selected in Litematica with everyone on this server.",
-			b -> SharedSync.shareSelected());
-		SharedPlacement p = selectedPlacement();
-		if (p == null) {
-			return;
-		}
-		boolean mine = isMe(p.ownerUuid) || Mirrormatica.library().admin;
-		action(1, 0, mine ? 2 : 1, "Shown for me: " + (SharedSync.isShown(p.id) ? "yes" : "no"), "Only changes what you see.", b -> {
-			SharedSync.toggle(p.id);
-			rebuildWidgets();
-		});
-		if (mine) {
-			deleteButton(1, 1, 2, "Remove for all", () -> SharedSync.requestRemove(p.id));
-		}
-	}
-
-	private void initZoneActions() {
-		listButton("+ New zone from selection", "Turns your Litematica area selection into a zone.", b -> {
-			creating = true;
-			selectedKey = "";
-			pendingName = "";
-			preview = ZoneSelections.current();
-			newName = preview.suggestedName();
-			rebuildWidgets();
-		});
-		if (creating) {
-			initCreate();
-			return;
-		}
-		ProjectView p = selectedZone();
-		if (p == null) {
-			return;
-		}
-		boolean area = ZoneEdit.KIND_AREA.equals(p.kind);
-		// Right half only: right after "Create" the left half would be under the mouse.
-		deleteButton(1, 1, 2, area ? "Delete area" : "Delete zone", () -> ZoneSelections.delete(p.name));
-		action(2, 0, 2, "Edit in Litematica", "Loads the zone as your Litematica selection, so you can change it with the tool.", b -> {
-			ZoneSelections.edit(p);
-			onClose();
-		});
-		action(2, 1, 2, "Save selection here", "Replaces this zone's box and build steps with your current Litematica selection.",
-			b -> ZoneSelections.save(p.name, p.kind, false));
-		if (!area) {
-			action(3, 0, 2, "Export", "Saves the whole zone as a new version in the library.", b -> command("project export " + p.name));
-			Button delta = action(3, 1, 2, "Export changes", "Only what differs from survival: unchanged blocks stay empty.",
-				b -> command("project export " + p.name + " delta"));
-			delta.active = p.baseMissing == 0;
-		}
-	}
-
-	private void initCreate() {
-		if (preview == null) {
-			preview = ZoneSelections.current();
-		}
-		boolean area = ZoneEdit.KIND_AREA.equals(newKind);
-		EditBox name = new EditBox(font, detailLeft(), actionY(3), detailRight() - detailLeft(), 20, Component.literal("Name"));
-		name.setHint(Component.literal("Zone name, e.g. iron-farm").withStyle(ChatFormatting.DARK_GRAY));
-		name.setMaxLength(32);
-		name.setValue(newName);
-		addRenderableWidget(name);
-		actionRows = 3;
-		action(2, 0, 1, "Type: " + (area ? "protected area" : "project"),
-			area ? "Protected area: nothing inside is ever changed by the sync. Full height, no exports. Click for project."
-				: "Project: protected and exportable, boxes become build steps. Click for protected area.",
-			b -> {
-				newName = name.getValue();
-				newKind = area ? ZoneEdit.KIND_PROJECT : ZoneEdit.KIND_AREA;
-				rebuildWidgets();
-			});
-		Button create = action(1, 0, 2, "Create", null, b -> {
-			String chosen = name.getValue().trim();
-			newName = chosen;
-			if (zoneExists(chosen.toLowerCase(Locale.ROOT))) {
-				status = Component.literal("\"" + chosen + "\" already exists. Pick another name, or select that zone and press "
-					+ "\"Save selection here\".").withStyle(ChatFormatting.RED);
-				return;
+			}));
+			if (!e.area()) {
+				list.add(new Action("Save", GREEN, "Keep the current build. Survival sees it right away", () -> save(e)));
 			}
-			if (ZoneSelections.save(chosen, newKind, true)) {
-				pendingName = chosen.toLowerCase(Locale.ROOT);
-			}
-		});
-		create.active = canCreate(newName, area);
-		name.setResponder(text -> {
-			newName = text;
-			create.active = canCreate(text, area);
-		});
-		action(1, 1, 2, "Cancel", null, b -> {
-			creating = false;
-			rebuildWidgets();
-		});
+		}
+		if (!e.area() && !onMirror()) {
+			// On creative the build itself is right there; showing it is only useful on survival.
+			boolean isShown = !shown(e.name, section).isEmpty();
+			LibraryVersion v = e.version(!onMirror());
+			boolean saved = v != null && (section.isEmpty() || hasPart(v, section));
+			list.add(new Action(isShown ? "Hide" : "Show", saved ? AQUA : DARK, isShown ? "Hide it in Litematica" : "Show in Litematica what is still missing here", () -> {
+				if (isShown) {
+					hide(e.name, section);
+				} else if (saved) {
+					show(e, section);
+				} else {
+					status = Component.literal("Not saved on creative yet.").withStyle(ChatFormatting.RED);
+				}
+			}));
+		}
+		return list;
 	}
 
-	private static boolean zoneExists(String name) {
-		for (ProjectView p : Mirrormatica.library().projects) {
-			if (p.name.equals(name)) {
+	private static boolean hasPart(LibraryVersion v, String section) {
+		for (LibraryVersion.PartFile pf : v.partFiles) {
+			if (pf.part.endsWith(" " + section)) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	private boolean canCreate(String name, boolean area) {
-		return preview.edit() != null && ZoneSelections.validName(name.trim()) && (area || preview.error() == null);
+	private void save(Entry e) {
+		ZoneSelections.snapshot(e.name);
+		status = Component.literal("Saving " + e.name + "...").withStyle(ChatFormatting.GRAY);
 	}
 
-	private void command(String command) {
-		Minecraft mc = Minecraft.getInstance();
-		if (mc.player != null) {
-			mc.player.connection.sendCommand(command);
-			ClientPlayNetworking.send(new Payloads.LibraryRequest());
+	// ------------------------------------------------------------------ widgets
+
+	private int listBottom() {
+		return onMirror() ? height - 34 : height - 10;
+	}
+
+	@Override
+	protected void init() {
+		EditBox searchBox = new EditBox(font, width - 170, 8, 160, 18, Component.literal("Search"));
+		searchBox.setHint(Component.literal("Search").withStyle(ChatFormatting.DARK_GRAY));
+		searchBox.setValue(search);
+		searchBox.setResponder(text -> {
+			search = text;
+			scroll = 0;
+		});
+		addRenderableWidget(searchBox);
+		if (!onMirror()) {
+			return;
 		}
+		preview = ZoneSelections.current();
+		if (newName.isEmpty() && preview.edit() != null) {
+			newName = preview.suggestedName();
+		}
+		int y = height - 26;
+		Button create = Button.builder(Component.literal(createLabel()), b -> create()).bounds(width - 80, y, 70, 20).build();
+		Button kind = Button.builder(Component.literal(newArea ? "Protected" : "Build"), b -> {
+			newArea = !newArea;
+			rebuildWidgets();
+		}).bounds(width - 156, y, 72, 20).build();
+		EditBox name = new EditBox(font, width - 280, y + 1, 120, 18, Component.literal("Name"));
+		name.setMaxLength(32);
+		name.setHint(Component.literal("name").withStyle(ChatFormatting.DARK_GRAY));
+		name.setValue(newName);
+		name.setResponder(text -> {
+			newName = text;
+			create.setMessage(Component.literal(createLabel()));
+		});
+		boolean usable = preview.edit() != null;
+		name.visible = usable;
+		kind.visible = usable;
+		create.visible = usable;
+		addRenderableWidget(name);
+		addRenderableWidget(kind);
+		addRenderableWidget(create);
 	}
 
-	private static boolean isMe(String uuid) {
-		Minecraft mc = Minecraft.getInstance();
-		return mc.player != null && mc.player.getUUID().toString().equals(uuid);
+	/** The existing project with the name typed at the bottom, or null. */
+	private static Entry overwriting() {
+		Entry e = entry(ZoneSelections.cleanName(newName, ""));
+		return e != null && e.zone != null ? e : null;
 	}
 
-	private static boolean isMyName(String name) {
-		Minecraft mc = Minecraft.getInstance();
-		return mc.player != null && mc.player.getName().getString().equals(name);
+	private static String createLabel() {
+		return overwriting() != null ? "Overwrite" : "+ Create";
 	}
 
-	// ------------------------------------------------------------------ rows
-
-	private record Row(String key, String title, String subtitle) {
-	}
-
-	private List<Row> rows() {
-		List<Row> rows = new ArrayList<>();
-		String filter = search.toLowerCase(Locale.ROOT).trim();
-		LibraryData data = Mirrormatica.library();
-		switch (tab) {
-			case BUILDS -> {
-				for (LibraryItem item : data.items) {
-					if (onlyMine && !item.mine) {
-						continue;
-					}
-					LibraryVersion v = item.latest();
-					String sub = "by " + item.owner + (v == null ? "" : " · v" + v.version) + (item.isPublic() ? "" : " · private");
-					rows.add(new Row(item.project, item.project, sub));
+	private void create() {
+		String chosen = ZoneSelections.cleanName(newName, "");
+		if (!ZoneSelections.validName(chosen)) {
+			status = Component.literal("Names use a-z, 0-9, - and _.").withStyle(ChatFormatting.RED);
+			return;
+		}
+		if (overwriting() != null) {
+			// One step on the server: the zone changes within a single tick, so the sync cannot slip in between.
+			if (ZoneSelections.save(chosen, newArea ? ZoneEdit.KIND_AREA : ZoneEdit.KIND_PROJECT, false)) {
+				if (!newArea) {
+					ZoneSelections.snapshot(chosen);
 				}
+				status = Component.literal("Overwriting " + chosen + "...").withStyle(ChatFormatting.GRAY);
 			}
-			case PLACEMENTS -> {
-				Minecraft mc = Minecraft.getInstance();
-				for (SharedPlacement p : SharedSync.list()) {
-					if (onlyMine && !isMe(p.ownerUuid)) {
-						continue;
-					}
-					String where;
-					if (mc.player != null && mc.level != null && mc.level.dimension().location().toString().equals(p.dimension)) {
-						double dx = mc.player.getX() - p.origin[0];
-						double dz = mc.player.getZ() - p.origin[2];
-						where = (int) Math.sqrt(dx * dx + dz * dz) + " m away";
-					} else {
-						where = p.dimension.replace("minecraft:", "");
-					}
-					rows.add(new Row(p.id, p.name + (SharedSync.isShown(p.id) ? "" : " (hidden)"), "by " + p.owner + " · " + where));
-				}
-			}
-			case ZONES -> {
-				for (ProjectView p : data.projects) {
-					String sub;
-					if (ZoneEdit.KIND_AREA.equals(p.kind)) {
-						sub = "Protected area · " + chunks(p) + " chunks";
-					} else {
-						sub = "Project · " + size(p.min, p.max) + (p.parts.isEmpty() ? "" : " · " + p.parts.size() + " steps")
-							+ " · " + p.versions + " exports";
-					}
-					rows.add(new Row(p.name, p.name, sub + (isMyName(p.owner) ? "" : " · " + p.owner)));
-				}
-			}
+			return;
 		}
-		if (!filter.isEmpty()) {
-			rows.removeIf(r -> !(r.title + " " + r.subtitle).toLowerCase(Locale.ROOT).contains(filter));
+		if (entry(chosen) != null) {
+			status = Component.literal("\"" + chosen + "\" already exists.").withStyle(ChatFormatting.RED);
+			return;
 		}
-		return rows;
-	}
-
-	private static String size(int[] min, int[] max) {
-		return (max[0] - min[0] + 1) + "×" + (max[1] - min[1] + 1) + "×" + (max[2] - min[2] + 1);
-	}
-
-	private static int chunks(ProjectView p) {
-		return ((p.max[0] >> 4) - (p.min[0] >> 4) + 1) * ((p.max[2] >> 4) - (p.min[2] >> 4) + 1);
-	}
-
-	private LibraryItem selectedItem() {
-		for (LibraryItem item : Mirrormatica.library().items) {
-			if (item.project.equals(selectedKey)) {
-				return item;
-			}
+		if (ZoneSelections.save(chosen, newArea ? ZoneEdit.KIND_AREA : ZoneEdit.KIND_PROJECT, true)) {
+			pendingCreate = chosen;
+			status = Component.literal("Creating " + chosen + "...").withStyle(ChatFormatting.GRAY);
 		}
-		return null;
-	}
-
-	private LibraryVersion selectedVersion(LibraryItem item) {
-		int index = item.versions.size() - 1 - (versionOffset % item.versions.size());
-		return item.versions.get(Math.max(0, index));
-	}
-
-	private SharedPlacement selectedPlacement() {
-		for (SharedPlacement p : SharedSync.list()) {
-			if (p.id.equals(selectedKey)) {
-				return p;
-			}
-		}
-		return null;
-	}
-
-	private ProjectView selectedZone() {
-		for (ProjectView p : Mirrormatica.library().projects) {
-			if (p.name.equals(selectedKey)) {
-				return p;
-			}
-		}
-		return null;
 	}
 
 	// ------------------------------------------------------------------ rendering
@@ -466,203 +419,87 @@ public final class LibraryScreen extends Screen {
 	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
 		super.render(g, mouseX, mouseY, partialTick);
 		LibraryData data = Mirrormatica.library();
-		String server = Payloads.ROLE_MIRROR.equals(data.role) ? "Mirror" : "Survival";
-		g.drawString(font, server, width - 36 - font.width(server), 14, GRAY);
-
+		g.drawString(font, "Project library", 12, 13, GOLD);
+		String server = onMirror() ? "Creative" : "Survival";
+		g.drawString(font, server, 12 + font.width("Project library") + 8, 13, DARK);
 		if (status != null) {
-			int sy = 30;
-			for (FormattedCharSequence line : font.split(status, detailRight() - detailLeft())) {
-				g.drawString(font, line, detailLeft(), sy, WHITE);
-				sy += 10;
-				if (sy > 50) {
-					break;
-				}
-			}
+			g.drawString(font, font.plainSubstrByWidth(status.getString(), width - 24), 12, 30,
+				status.getStyle().getColor() != null ? 0xFF000000 | status.getStyle().getColor().getValue() : WHITE);
 		}
 
-		// List
-		List<Row> rows = rows();
-		int top = TOP;
+		int left = 10;
+		int right = width - 10;
 		int bottom = listBottom();
-		g.fill(listLeft(), top, listRight(), bottom, 0x80000000);
-		if (!data.libraryOnline && tab == Tab.BUILDS) {
-			drawWrapped(g, data.message, listLeft() + 6, top + 6, listRight() - listLeft() - 12, GOLD);
+		g.fill(left, TOP, right, bottom, 0x80000000);
+		hits.clear();
+		List<Row> rows = rows();
+		if (!data.libraryOnline) {
+			drawWrapped(g, data.message, left + 6, TOP + 6, right - left - 12, GOLD);
 		} else if (rows.isEmpty()) {
-			drawWrapped(g, emptyText(), listLeft() + 6, top + 6, listRight() - listLeft() - 12, GRAY);
+			drawWrapped(g, onMirror() ? "No projects yet. Select an area with Litematica's tool; it shows up at the bottom." : "No projects yet. They are made on the creative server.", left + 6, TOP + 6,
+				right - left - 12, GRAY);
 		}
-		g.enableScissor(listLeft(), top, listRight(), bottom);
-		int y = top + 2 - scroll;
+		g.enableScissor(left, TOP, right, bottom);
+		int y = TOP + 2 - scroll;
 		for (Row row : rows) {
-			if (y + ROW > top && y < bottom) {
-				boolean selected = row.key.equals(selectedKey) && !creating;
-				boolean hover = mouseX >= listLeft() && mouseX < listRight() && mouseY >= y && mouseY < y + ROW && mouseY >= top && mouseY < bottom;
-				if (selected || hover) {
-					g.fill(listLeft() + 1, y, listRight() - 1, y + ROW - 1, selected ? 0x60FFFFFF : 0x30FFFFFF);
-				}
-				g.drawString(font, font.plainSubstrByWidth(row.title, listRight() - listLeft() - 10), listLeft() + 5, y + 2, AQUA);
-				g.drawString(font, font.plainSubstrByWidth(row.subtitle, listRight() - listLeft() - 10), listLeft() + 5, y + 12, GRAY);
+			if (y + ROW > TOP && y < bottom) {
+				drawRow(g, row, left, right, y, mouseX, mouseY, bottom);
 			}
 			y += ROW;
 		}
 		g.disableScissor();
 
-		// Details
-		int left = detailLeft();
-		int panelBottom = actionRows == 0 ? listBottom() : actionY(actionRows) - 4;
-		g.fill(left, top, detailRight(), panelBottom, 0x80000000);
-		int ly = top + 6;
-		for (String line : details()) {
-			int color = WHITE;
-			if (line.startsWith("#")) {
-				color = GOLD;
-				line = line.substring(1);
-			} else if (line.startsWith("~")) {
-				color = GRAY;
-				line = line.substring(1);
-			} else if (line.startsWith("!")) {
-				color = RED;
-				line = line.substring(1);
-			}
-			ly = drawWrapped(g, line, left + 6, ly, detailRight() - left - 12, color);
-			if (ly > panelBottom - 10) {
-				break;
-			}
-		}
-	}
-
-	private String emptyText() {
-		if (onlyMine && tab != Tab.ZONES) {
-			return "You have nothing here yet. Click \"Mine\" to show everything again.";
-		}
-		return switch (tab) {
-			case BUILDS -> "Nothing here yet. Builds appear here when someone exports a zone on the mirror.";
-			case PLACEMENTS -> "No shared placements. Select a placement in Litematica and press \"Share my selected placement\".";
-			case ZONES -> "No zones yet. Select an area with Litematica's tool, then press \"New zone from selection\".";
-		};
-	}
-
-	private List<String> details() {
-		List<String> lines = new ArrayList<>();
-		switch (tab) {
-			case BUILDS -> buildDetails(lines);
-			case PLACEMENTS -> placementDetails(lines);
-			case ZONES -> {
-				if (creating) {
-					createDetails(lines);
-				} else {
-					zoneDetails(lines);
+		if (onMirror()) {
+			int by = height - 20;
+			String info;
+			if (preview == null || preview.edit() == null) {
+				info = "Select an area with Litematica's tool to make a project.";
+			} else {
+				int[] s = preview.size();
+				int boxes = newArea ? 1 : Math.max(1, preview.edit().parts.size());
+				info = "Your selection: " + boxes + (boxes == 1 ? " box, " : " boxes, ") + s[0] + "×" + s[1] + "×" + s[2];
+				if (!newArea && preview.error() != null) {
+					info = preview.error();
 				}
 			}
+			g.drawString(font, font.plainSubstrByWidth(info, width - 300), 12, by - 4,
+				preview != null && preview.edit() != null && (newArea || preview.error() == null) ? GRAY : RED);
 		}
-		return lines;
 	}
 
-	private void buildDetails(List<String> lines) {
-		LibraryItem item = selectedItem();
-		if (item == null) {
-			lines.add("~Everything exported on the mirror. Select a build to download it; it lands exactly where it was built.");
-			return;
+	private void drawRow(GuiGraphics g, Row row, int left, int right, int y, int mouseX, int mouseY, int bottom) {
+		Entry e = row.entry;
+		boolean hover = mouseX >= left && mouseX < right && mouseY >= y && mouseY < y + ROW && mouseY >= TOP && mouseY < bottom;
+		if (hover) {
+			g.fill(left + 1, y, right - 1, y + ROW - 1, 0x25FFFFFF);
 		}
-		LibraryVersion v = item.versions.isEmpty() ? null : selectedVersion(item);
-		lines.add("#" + item.project);
-		lines.add("By " + item.owner + " · " + (item.isPublic() ? "visible to everyone" : item.sharedWith.isEmpty() ? "private"
-			: "shared with " + String.join(", ", item.sharedWith)));
-		if (!item.description.isEmpty()) {
-			lines.add("~" + item.description);
-		}
-		if (v == null) {
-			return;
-		}
-		lines.add("At " + v.origin[0] + " " + v.origin[1] + " " + v.origin[2] + " in " + item.dimension.replace("minecraft:", ""));
-		lines.add(v.size3[0] + "×" + v.size3[1] + "×" + v.size3[2] + " · " + v.blockCount + " blocks" + (v.delta ? " · only changes" : ""));
-		if (!v.parts.isEmpty()) {
-			lines.add("~" + v.parts.size() + " build steps: show them one by one with [ and ].");
-		}
-		lines.add("#Materials");
-		int shown = 0;
-		for (LibraryVersion.Material m : v.materials) {
-			lines.add("~" + m.count + " × " + m.item.replace("minecraft:", "").replace('_', ' '));
-			if (++shown >= 10) {
-				if (v.materials.size() > shown) {
-					lines.add("~... and " + (v.materials.size() - shown) + " more (full list in Litematica)");
-				}
-				break;
+		int bx = right - 4;
+		for (Action a : actions(row)) {
+			int w = Math.max(18, font.width(a.label) + 8);
+			bx -= w;
+			boolean over = mouseX >= bx && mouseX < bx + w && mouseY >= y + 2 && mouseY < y + ROW - 2;
+			g.fill(bx, y + 2, bx + w, y + ROW - 2, over ? 0x80FFFFFF : 0x40FFFFFF);
+			g.drawString(font, a.label, bx + (w - font.width(a.label)) / 2, y + 6, a.color);
+			hits.add(new Hit(bx, Math.max(y + 2, TOP), bx + w, Math.min(y + ROW - 2, bottom), a.run));
+			if (over && a.tooltip != null) {
+				g.setTooltipForNextFrame(font, Component.literal(a.tooltip), mouseX, mouseY);
 			}
+			bx -= 3;
 		}
-	}
-
-	private void placementDetails(List<String> lines) {
-		SharedPlacement p = selectedPlacement();
-		if (p == null) {
-			lines.add("~Placements everyone on this server sees, like with Syncmatica. Move your own in Litematica as usual; "
-				+ "everyone sees the change.");
-			return;
-		}
-		lines.add("#" + p.name);
-		lines.add("By " + p.owner);
-		lines.add("At " + p.origin[0] + " " + p.origin[1] + " " + p.origin[2] + " in " + p.dimension.replace("minecraft:", ""));
-		if (!"NONE".equals(p.rotation) || !"NONE".equals(p.mirror)) {
-			lines.add("~Rotation " + p.rotation.toLowerCase(Locale.ROOT).replace('_', ' ') + ", mirror " + p.mirror.toLowerCase(Locale.ROOT).replace('_', ' '));
-		}
-	}
-
-	private void zoneDetails(List<String> lines) {
-		ProjectView p = selectedZone();
-		if (p == null) {
-			lines.add("~The sync from survival never overwrites your zones.");
-			lines.add("~Project: build something and export it to the library. Boxes of the selection become build steps.");
-			lines.add("~Protected area: just keep the sync out, e.g. for a creative test area.");
-			return;
-		}
-		boolean area = ZoneEdit.KIND_AREA.equals(p.kind);
-		lines.add("#" + p.name);
-		lines.add((area ? "Protected area" : "Project") + " · " + p.dimension.replace("minecraft:", "") + " · by " + p.owner);
-		lines.add(p.min[0] + " " + p.min[1] + " " + p.min[2] + " to " + p.max[0] + " " + p.max[1] + " " + p.max[2]);
-		if (area) {
-			lines.add("~" + chunks(p) + " chunks, full height. Nothing in these chunks is changed by the sync.");
-			return;
-		}
-		lines.add(size(p.min, p.max) + " · " + p.versions + " exports");
-		if (p.baseMissing > 0) {
-			lines.add("~Waiting for " + p.baseMissing + " chunks from survival before \"Export changes\" works.");
-		}
-		if (p.parts.isEmpty()) {
-			lines.add("~No build steps. Add boxes to the selection in Litematica to split it.");
+		int x = left + 6;
+		if (row.isProject()) {
+			if (e.area()) {
+				g.drawString(font, "■", x, y + 6, GREEN);
+				x += 12;
+			}
+			g.drawString(font, e.name, x, y + 6, AQUA);
+			x += font.width(e.name) + 8;
 		} else {
-			lines.add("#Build steps");
-			for (ProjectView.Part part : p.parts) {
-				lines.add("~" + part.order + ". " + part.name);
-			}
+			x += 24;
+			g.drawString(font, row.section, x, y + 6, WHITE);
+			x += font.width(row.section) + 8;
 		}
-	}
-
-	private void createDetails(List<String> lines) {
-		lines.add("#New zone from selection");
-		if (preview == null || preview.edit() == null) {
-			lines.add("!" + (preview == null ? "No selection." : preview.error()));
-			lines.add("~Take Litematica's tool, switch to Area Selection mode and set two corners. Then press the button again.");
-			return;
-		}
-		ZoneEdit e = preview.edit();
-		int[] s = preview.size();
-		boolean area = ZoneEdit.KIND_AREA.equals(newKind);
-		lines.add("Selection \"" + preview.selectionName() + "\": " + s[0] + "×" + s[1] + "×" + s[2]);
-		if (area) {
-			lines.add("~Protects all chunks it touches, from bottom to top. Nothing there is changed by the sync.");
-		} else if (e.parts.isEmpty()) {
-			lines.add("~One box: the zone has no build steps.");
-		} else {
-			lines.add("~" + e.parts.size() + " boxes become build steps:");
-			for (ZoneEdit.Part part : e.parts) {
-				lines.add("~  " + part.name);
-			}
-		}
-		if (!area && preview.error() != null) {
-			lines.add("!" + preview.error());
-		}
-		if (!newName.isEmpty() && !ZoneSelections.validName(newName.trim())) {
-			lines.add("!Names use a-z, 0-9, - and _ (max 32).");
-		}
+		g.drawString(font, font.plainSubstrByWidth(meta(row), Math.max(0, bx - x - 6)), x, y + 6, GRAY);
 	}
 
 	private int drawWrapped(GuiGraphics g, String text, int x, int y, int width, int color) {
@@ -679,24 +516,23 @@ public final class LibraryScreen extends Screen {
 	public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
 		double mx = event.x();
 		double my = event.y();
-		if (mx >= listLeft() && mx < listRight() && my >= TOP && my < listBottom()) {
-			int index = (int) ((my - TOP - 2 + scroll) / ROW);
-			List<Row> rows = rows();
-			if (index >= 0 && index < rows.size()) {
-				selectedKey = rows.get(index).key;
-				versionOffset = 0;
-				confirmDelete = false;
-				creating = false;
-				rebuildWidgets();
+		for (Hit h : hits) {
+			if (mx >= h.x0 && mx < h.x1 && my >= h.y0 && my < h.y1) {
+				String armed = armedDelete;
+				h.run.run();
+				if (armed.equals(armedDelete) && !armed.isEmpty()) {
+					armedDelete = "";
+				}
 				return true;
 			}
 		}
+		armedDelete = "";
 		return super.mouseClicked(event, doubleClick);
 	}
 
 	@Override
 	public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-		if (mouseX >= listLeft() && mouseX < listRight()) {
+		if (mouseY >= TOP && mouseY < listBottom()) {
 			int max = Math.max(0, rows().size() * ROW - (listBottom() - TOP) + 4);
 			scroll = (int) Math.max(0, Math.min(max, scroll - scrollY * ROW));
 			return true;
