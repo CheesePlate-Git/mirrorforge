@@ -8,7 +8,9 @@
 		"MaterialCacheMixin",
 		"PlacementManagerMixin",
 		"LitematicaMainMenuMixin",
-		"PlacementEntryMixin"
+		"PlacementEntryMixin",
+		"GuiBaseAccessor",
+		"GuiBaseRenderMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
