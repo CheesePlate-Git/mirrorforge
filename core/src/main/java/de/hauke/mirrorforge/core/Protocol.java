@@ -12,7 +12,13 @@ package de.hauke.mirrorforge.core;
  *   survival -> CHUNK     one chunk or entity chunk
  *   mirror   -> ACK       chunk stored durably on the mirror
  *   both     -> PING/PONG keep-alive
+ *   mirror   -> CHUNK_REQUEST  please (re)send these chunks (for the base of project zones)
+ *   survival -> LIB_REQUEST    library question of a player on survival
+ *   mirror   -> LIB_RESPONSE   the answer, with the same request id
  * </pre>
+ *
+ * <p>World data still only flows from survival to the mirror: a chunk request only names
+ * positions, and survival answers with normal CHUNK frames.
  */
 public final class Protocol {
 	private Protocol() {
@@ -20,7 +26,7 @@ public final class Protocol {
 
 	/** "MFRG" */
 	public static final int MAGIC = 0x4D465247;
-	public static final int VERSION = 1;
+	public static final int VERSION = 2;
 
 	/** Upper bound for a single frame. Chunk NBT is compressed and usually far below 1 MiB. */
 	public static final int MAX_FRAME_BYTES = 16 * 1024 * 1024;
@@ -43,4 +49,7 @@ public final class Protocol {
 	public static final byte PONG = 11;
 	public static final byte CHUNK = 20;
 	public static final byte ACK = 21;
+	public static final byte CHUNK_REQUEST = 22;
+	public static final byte LIB_REQUEST = 30;
+	public static final byte LIB_RESPONSE = 31;
 }

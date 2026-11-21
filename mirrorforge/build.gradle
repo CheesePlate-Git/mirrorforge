@@ -1,1 +1,8 @@
 apply from: rootProject.file('gradle/mod.gradle')
+
+loom {
+	runs {
+		// Server mod: only the dedicated server run is useful.
+		remove client
+	}
+}

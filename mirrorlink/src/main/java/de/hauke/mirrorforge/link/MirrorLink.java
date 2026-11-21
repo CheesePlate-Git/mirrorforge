@@ -3,6 +3,10 @@ package de.hauke.mirrorforge.link;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import de.hauke.mirrorforge.core.Crypto;
+import de.hauke.mirrorforge.shared.net.Payloads;
+import de.hauke.mirrorforge.shared.server.ClientNet;
+import de.hauke.mirrorforge.shared.server.LibraryCommands;
+import de.hauke.mirrorforge.shared.server.PlacementService;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -33,11 +37,19 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 	private static LinkClient client;
 	private static String setupProblem;
 	private static ScheduledExecutorService timer;
+	private static PlacementService placements;
+	private static LibraryCommands libraryCommands;
 
 	@Override
 	public void onInitializeServer() {
 		ServerLifecycleEvents.SERVER_STARTING.register(MirrorLink::onStarting);
-		ServerLifecycleEvents.SERVER_STARTED.register(server -> startClient());
+		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
+			// Shared placements and the library menu work even before the link is set up.
+			placements = new PlacementService(server.getWorldPath(LevelResource.ROOT).resolve("mirrorlink").resolve("placements"));
+			placements.start(server);
+			libraryCommands = new LibraryCommands(server, Payloads.ROLE_SURVIVAL, new RemoteLibrary(() -> client), placements);
+			startClient();
+		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			if (timer != null) {
 				timer.shutdownNow();
@@ -46,7 +58,15 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 		});
 		// Saves happen during shutdown after SERVER_STOPPING, so the outbox is written last.
 		ServerLifecycleEvents.SERVER_STOPPED.register(server -> saveOutbox());
-		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> registerCommands(dispatcher));
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+			registerCommands(dispatcher);
+			LibraryCommands.register(dispatcher, () -> libraryCommands);
+		});
+		ClientNet.init(Payloads.ROLE_SURVIVAL, player -> {
+			if (placements != null) {
+				placements.sendList(player);
+			}
+		});
 	}
 
 	private static void onStarting(MinecraftServer server) {

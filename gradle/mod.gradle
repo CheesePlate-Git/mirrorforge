@@ -1,4 +1,4 @@
-// Shared build setup for the two Fabric server mods (mirrorlink, mirrorforge).
+// Shared build setup for the Fabric mods (mirrorlink, mirrorforge, mirrormatica).
 apply plugin: 'net.fabricmc.fabric-loom-remap'
 
 base {
@@ -13,12 +13,23 @@ dependencies {
 
 	implementation project(':core')
 	include project(':core')
+
+	testImplementation platform("org.junit:junit-bom:5.13.4")
+	testImplementation "org.junit.jupiter:junit-jupiter"
+	testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
-loom {
-	runs {
-		// Only the dedicated server matters for these mods.
-		remove client
+test {
+	useJUnitPlatform()
+}
+
+// Code used by all three mods (payloads, data model, schematic format, server services)
+// is compiled into each mod. Only one of them runs per game instance.
+sourceSets {
+	main {
+		java {
+			srcDir rootProject.file('shared/src/main/java')
+		}
 	}
 }
 

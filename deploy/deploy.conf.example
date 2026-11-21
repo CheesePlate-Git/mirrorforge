@@ -1,0 +1,25 @@
+# Copy to deploy/deploy.conf (ignored by git) and adjust.
+# All values come from the Kinetic panel: server → Settings → SFTP Details.
+
+SFTP_HOST="eu-de-p36-a7-h.kineticpanel.net"
+SFTP_PORT=2022
+# The part of the SFTP username before the dot (same for all your servers).
+SFTP_USER="dguans5j"
+
+# Short server IDs (the part after the dot in the SFTP username).
+SURVIVAL_ID="8c7d1e3f"   # GulaschFriteuse, gets MirrorLink
+MIRROR_ID="cbddb00e"     # Mirror CMP, gets MirrorForge
+
+# Optional: private key for SFTP. Add the matching .pub in the panel under
+# Account → SSH Keys. Leave empty to be asked for your panel password instead
+# (once per server).
+SSH_KEY=""
+
+# Optional: restart both servers after the upload through the panel API.
+# Create a client API key in the panel under Account → API Credentials.
+# Leave API_KEY empty to restart by hand.
+PANEL_URL=""
+API_KEY=""
+
+# Optional: client mods folder that gets mirrormatica-<version>.jar.
+CLIENT_MODS_DIR="$HOME/.var/app/org.prismlauncher.PrismLauncher/data/PrismLauncher/instances/1.21.10-Technical/minecraft/mods"

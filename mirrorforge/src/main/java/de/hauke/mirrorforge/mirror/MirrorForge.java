@@ -3,6 +3,20 @@ package de.hauke.mirrorforge.mirror;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
 import de.hauke.mirrorforge.core.Crypto;
+import de.hauke.mirrorforge.core.Messages;
+import de.hauke.mirrorforge.mirror.project.BaseStore;
+import de.hauke.mirrorforge.mirror.project.Exporter;
+import de.hauke.mirrorforge.mirror.project.LibraryStore;
+import de.hauke.mirrorforge.mirror.project.Project;
+import de.hauke.mirrorforge.mirror.project.ProjectCommands;
+import de.hauke.mirrorforge.mirror.project.ProjectStore;
+import de.hauke.mirrorforge.shared.model.ProjectView;
+import de.hauke.mirrorforge.shared.net.Payloads;
+import de.hauke.mirrorforge.shared.server.ClientNet;
+import de.hauke.mirrorforge.shared.server.LibraryCommands;
+import de.hauke.mirrorforge.shared.server.LibraryWire;
+import de.hauke.mirrorforge.shared.server.PlacementService;
+import de.hauke.mirrorforge.shared.server.PlayerRef;
 import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.NetworkInterface;
@@ -20,6 +34,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import net.fabricmc.api.DedicatedServerModInitializer;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
@@ -27,6 +42,7 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.storage.LevelResource;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -43,6 +59,12 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 	private static String setupProblem;
 	private static ScheduledExecutorService timer;
 	private static final AtomicBoolean APPLY_QUEUED = new AtomicBoolean();
+	private static ProjectStore projects;
+	private static BaseStore base;
+	private static LibraryStore library;
+	private static PlacementService placements;
+	private static ProjectCommands projectCommands;
+	private static LibraryCommands libraryCommands;
 
 	@Override
 	public void onInitializeServer() {
@@ -55,7 +77,16 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 				linkServer.stop();
 			}
 		});
-		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> registerCommands(dispatcher));
+		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
+			registerCommands(dispatcher);
+			ProjectCommands.register(dispatcher, () -> projectCommands);
+			LibraryCommands.register(dispatcher, () -> libraryCommands);
+		});
+		ClientNet.init(Payloads.ROLE_MIRROR, player -> {
+			if (placements != null) {
+				placements.sendList(player);
+			}
+		});
 	}
 
 	/**
@@ -102,7 +133,9 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 			LOGGER.error(setupProblem);
 			return;
 		}
+		startProjects(server, config);
 		applier = new ChunkApplier(inbox);
+		applier.setZones(projects, base);
 		applier.setPaused(!config.applyChanges);
 		startApplyTimer(server);
 		if (inbox.size() > 0) {
@@ -131,10 +164,83 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 			LOGGER.error("MirrorForge {}. Is the port opened for this server in the panel?", setupProblem);
 			return;
 		}
+		newServer.setPendingBaseChunks(base::pendingKeys);
+		newServer.setLibraryHandler(MirrorForge::answerSurvival);
+		base.setRequester(keys -> {
+			if (newServer.requestChunks(keys)) {
+				LOGGER.info("Asked survival for {} chunks of a project zone", keys.size());
+			}
+		});
 		linkServer = newServer;
 		setupProblem = null;
 		LOGGER.info("MirrorForge is waiting for MirrorLink on port {}", config.listenPort);
 		LOGGER.info("Internal addresses of this server: {}. If both servers run on the same machine, use one of these as host in mirrorlink.json.", internalAddresses());
+	}
+
+	/** Zones, their survival base, the library, shared placements and the player commands. */
+	private static void startProjects(MinecraftServer server, MirrorConfig config) {
+		Path root = server.getWorldPath(LevelResource.ROOT).resolve("mirrorforge");
+		projects = new ProjectStore(root.resolve("projects.json"));
+		projects.load();
+		base = new BaseStore(root.resolve("base"));
+		base.load();
+		library = new LibraryStore(root.resolve("library"));
+		library.load();
+		library.setMaxStoragePerPlayer((long) Math.max(1, config.maxLibraryMbPerPlayer) * 1024 * 1024);
+		library.setProjectViews(MirrorForge::projectViews);
+		projectCommands = new ProjectCommands(projects, base, new Exporter(library, base), library, () -> {
+		});
+		projectCommands.setMaxZoneVolume(Math.max(1, config.maxZoneVolume));
+		projectCommands.setMaxAreaChunks(Math.max(1, config.maxAreaChunks));
+		placements = new PlacementService(root.resolve("placements"));
+		placements.start(server);
+		libraryCommands = new LibraryCommands(server, Payloads.ROLE_MIRROR, library, placements);
+		ServerPlayNetworking.registerGlobalReceiver(Payloads.ZoneEditPayload.TYPE, (payload, context) -> {
+			ServerPlayer player = context.player();
+			if (projectCommands != null) {
+				projectCommands.handleEdit(player, payload);
+				libraryCommands.sendMenu(player, false);
+			}
+		});
+		if (!projects.all().isEmpty()) {
+			LOGGER.info("{} project zones are protected from the sync", projects.all().size());
+		}
+	}
+
+	/** Called on the server thread for players on the mirror: their zones (all zones for admins). */
+	private static List<ProjectView> projectViews(PlayerRef who) {
+		List<ProjectView> views = new ArrayList<>();
+		for (Project p : who.admin() ? projects.all() : projects.ownedBy(who.uuid())) {
+			views.add(p.view(base.missingCount(p.dimension, p.box())));
+		}
+		return views;
+	}
+
+	/** Library requests of players on survival. Runs on the link thread; the library is thread-safe. */
+	private static Messages.LibraryMessage answerSurvival(Messages.LibraryMessage request) {
+		try {
+			LibraryWire.Request r = LibraryWire.parseRequest(request.json());
+			return switch (request.op()) {
+				case LibraryWire.OP_DATA -> {
+					var data = library.dataNow(r.who(), false);
+					data.role = Payloads.ROLE_SURVIVAL;
+					yield new Messages.LibraryMessage(request.id(), "", data.toJson(), new byte[0]);
+				}
+				case LibraryWire.OP_ACTION -> {
+					String text = library.actionNow(r.who(), r.action(), r.args());
+					String json = text.startsWith("!") ? LibraryWire.error(text.substring(1)) : LibraryWire.message(text);
+					yield new Messages.LibraryMessage(request.id(), "", json, new byte[0]);
+				}
+				case LibraryWire.OP_DOWNLOAD -> {
+					var d = library.downloadNow(r.who(), r.project(), r.version(), r.part());
+					yield new Messages.LibraryMessage(request.id(), "", LibraryWire.downloadHeader(d), d.data());
+				}
+				default -> new Messages.LibraryMessage(request.id(), "", LibraryWire.error("Unknown request " + request.op()), new byte[0]);
+			};
+		} catch (RuntimeException e) {
+			LOGGER.warn("Bad library request from survival: {}", e.getMessage());
+			return new Messages.LibraryMessage(request.id(), "", LibraryWire.error("The mirror could not answer."), new byte[0]);
+		}
 	}
 
 	/** IPv4 addresses of this machine/container, without loopback. */
@@ -183,9 +289,15 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 			source.sendSuccess(() -> Component.literal("Received since start: " + linkServer.receivedTotal()
 				+ (lastReceived > 0 ? ", last " + formatAge(lastReceived) + " ago" : "")), false);
 		}
+		if (projects != null && !projects.all().isEmpty()) {
+			int pending = base.pendingKeys().size();
+			source.sendSuccess(() -> Component.literal("Project zones: " + projects.all().size() + " (protected from the sync)"
+				+ (pending > 0 ? ", " + pending + " chunks of survival state still requested" : "")), false);
+		}
 		if (applier != null) {
 			long lastApplied = applier.lastAppliedAt();
 			source.sendSuccess(() -> Component.literal("Applied since start: " + applier.appliedTotal()
+				+ (applier.baseTotal() > 0 ? " (+" + applier.baseTotal() + " kept as zone base)" : "")
 				+ (lastApplied > 0 ? ", last " + formatAge(lastApplied) + " ago" : "")
 				+ (applier.isPaused() ? " (applying paused)" : "")), false);
 			int waiting = inbox.size();

@@ -12,7 +12,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -58,6 +61,15 @@ public final class LinkClient {
 	private final Outbox outbox;
 
 	private final Map<Long, ChunkKey> inFlight = new ConcurrentHashMap<>();
+	/** Library requests waiting for the mirror's answer. */
+	private final Map<Long, CompletableFuture<Messages.LibraryMessage>> libraryRequests = new ConcurrentHashMap<>();
+	private final AtomicLong nextLibraryId = new AtomicLong();
+	private final ExecutorService librarySender = Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "MirrorLink-Library");
+		t.setDaemon(true);
+		return t;
+	});
+	private static final long LIBRARY_TIMEOUT_S = 20;
 	private final AtomicLong nextId = new AtomicLong();
 	private final AtomicLong sentTotal = new AtomicLong();
 	private final AtomicLong confirmedTotal = new AtomicLong();
@@ -123,6 +135,34 @@ public final class LinkClient {
 	/** Chunks taken from the outbox but not confirmed yet; saved together with the outbox. */
 	public List<ChunkKey> inFlightKeys() {
 		return new ArrayList<>(inFlight.values());
+	}
+
+	/**
+	 * Sends a library request to the mirror. Never blocks the caller; fails if the mirror is
+	 * not connected or does not answer in time.
+	 */
+	public CompletableFuture<Messages.LibraryMessage> libraryRequest(String op, String json) {
+		CompletableFuture<Messages.LibraryMessage> future = new CompletableFuture<>();
+		SecureChannel session = channel;
+		if (state != State.CONNECTED || session == null || session.isClosed()) {
+			future.completeExceptionally(new IOException("mirror not connected"));
+			return future;
+		}
+		long id = nextLibraryId.incrementAndGet();
+		libraryRequests.put(id, future);
+		librarySender.execute(() -> {
+			try {
+				session.send(Protocol.LIB_REQUEST, new Messages.LibraryMessage(id, op, json, new byte[0]).encode());
+			} catch (IOException e) {
+				libraryRequests.remove(id);
+				future.completeExceptionally(e);
+			}
+		});
+		return future.orTimeout(LIBRARY_TIMEOUT_S, TimeUnit.SECONDS).whenComplete((r, e) -> libraryRequests.remove(id));
+	}
+
+	public boolean isConnected() {
+		return state == State.CONNECTED;
 	}
 
 	// ------------------------------------------------------------------ status for /mirror status
@@ -274,6 +314,21 @@ public final class LinkClient {
 					}
 					case Protocol.PONG -> roundTripMs = System.currentTimeMillis() - Messages.Ping.decode(frame.payload()).timestamp();
 					case Protocol.PING -> session.send(Protocol.PONG, frame.payload());
+					case Protocol.CHUNK_REQUEST -> {
+						// The mirror needs these chunks for a project zone; send them like changes.
+						for (ChunkKey key : Messages.ChunkRequest.decode(frame.payload()).keys()) {
+							if (key.kind() == ChunkKey.Kind.CHUNK) {
+								outbox.add(key);
+							}
+						}
+					}
+					case Protocol.LIB_RESPONSE -> {
+						Messages.LibraryMessage answer = Messages.LibraryMessage.decode(frame.payload());
+						CompletableFuture<Messages.LibraryMessage> waiting = libraryRequests.remove(answer.id());
+						if (waiting != null) {
+							waiting.complete(answer);
+						}
+					}
 					default -> LOGGER.debug("Ignoring unknown frame type {}", frame.type());
 				}
 			}
@@ -283,6 +338,10 @@ public final class LinkClient {
 			}
 		} finally {
 			session.close();
+			for (CompletableFuture<Messages.LibraryMessage> waiting : libraryRequests.values()) {
+				waiting.completeExceptionally(new IOException("connection to mirror lost"));
+			}
+			libraryRequests.clear();
 		}
 	}
 

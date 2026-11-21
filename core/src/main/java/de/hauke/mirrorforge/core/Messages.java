@@ -77,6 +77,76 @@ public final class Messages {
 		}
 	}
 
+	/** Mirror asks survival to send these chunk records (they arrive as normal CHUNK frames). */
+	public record ChunkRequest(java.util.List<ChunkKey> keys) {
+		public static final int MAX_KEYS = 4096;
+
+		public byte[] encode() {
+			return write(out -> {
+				out.writeInt(keys.size());
+				for (ChunkKey key : keys) {
+					out.writeUTF(key.serialize());
+				}
+			});
+		}
+
+		public static ChunkRequest decode(byte[] payload) throws IOException {
+			DataInputStream in = new DataInputStream(new ByteArrayInputStream(payload));
+			int count = in.readInt();
+			if (count < 0 || count > MAX_KEYS) {
+				throw new IOException("invalid chunk request size " + count);
+			}
+			java.util.List<ChunkKey> keys = new java.util.ArrayList<>(count);
+			for (int i = 0; i < count; i++) {
+				try {
+					keys.add(ChunkKey.parse(in.readUTF()));
+				} catch (IllegalArgumentException e) {
+					throw new IOException("invalid chunk key in request", e);
+				}
+			}
+			return new ChunkRequest(keys);
+		}
+	}
+
+	/**
+	 * Library request from survival, or the mirror's answer.
+	 *
+	 * @param id   chosen by survival, echoed in the answer
+	 * @param op   operation (request) or empty (answer)
+	 * @param json arguments or result as JSON
+	 * @param data file contents for downloads, otherwise empty
+	 */
+	public record LibraryMessage(long id, String op, String json, byte[] data) {
+		public byte[] encode() {
+			return write(out -> {
+				out.writeLong(id);
+				out.writeUTF(op);
+				byte[] text = json.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+				out.writeInt(text.length);
+				out.write(text);
+				out.writeInt(data.length);
+				out.write(data);
+			});
+		}
+
+		public static LibraryMessage decode(byte[] payload) throws IOException {
+			DataInputStream in = new DataInputStream(new ByteArrayInputStream(payload));
+			long id = in.readLong();
+			String op = in.readUTF();
+			int textLength = in.readInt();
+			if (textLength < 0 || textLength > payload.length) {
+				throw new IOException("invalid library message");
+			}
+			String json = new String(in.readNBytes(textLength), java.nio.charset.StandardCharsets.UTF_8);
+			int dataLength = in.readInt();
+			if (dataLength < 0 || dataLength > payload.length) {
+				throw new IOException("invalid library message");
+			}
+			byte[] data = in.readNBytes(dataLength);
+			return new LibraryMessage(id, op, json, data);
+		}
+	}
+
 	@FunctionalInterface
 	private interface Writer {
 		void write(DataOutputStream out) throws IOException;
