@@ -136,6 +136,10 @@ public final class Inbox {
 		}
 	}
 
+	public synchronized boolean contains(ChunkKey key) {
+		return index.containsKey(key);
+	}
+
 	public synchronized int size() {
 		return index.size();
 	}
