@@ -173,7 +173,8 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		linkServer = newServer;
 		setupProblem = null;
 		LOGGER.info("MirrorForge is waiting for MirrorLink on port {}", config.listenPort);
-		LOGGER.info("Internal addresses of this server: {}. If both servers run on the same machine, use one of these as host in mirrorlink.json.", internalAddresses());
+		LOGGER.info("Internal addresses of this server: {}, host name: {}. If both servers run on the same machine, use the host name "
+			+ "(on a hosting panel the server's full id) as host in mirrorlink.json: the addresses can change on a restart.", internalAddresses(), hostName());
 	}
 
 	/** Zones, their survival base, the library, shared placements and the player commands. */
@@ -249,6 +250,15 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		}
 	}
 
+	/** Host name of this machine/container; in a panel's container it stays the same after a restart. */
+	private static String hostName() {
+		try {
+			return java.net.InetAddress.getLocalHost().getHostName();
+		} catch (java.io.IOException e) {
+			return "unknown";
+		}
+	}
+
 	/** IPv4 addresses of this machine/container, without loopback. */
 	private static String internalAddresses() {
 		List<String> result = new ArrayList<>();
@@ -285,7 +295,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 				source.sendSuccess(() -> Component.literal("Survival connected from " + peer + " for " + formatAge(linkServer.connectedSince())).withStyle(ChatFormatting.GREEN), false);
 			} else {
 				source.sendSuccess(() -> Component.literal("Listening on port " + linkServer.port() + ", survival not connected").withStyle(ChatFormatting.YELLOW), false);
-				String internal = internalAddresses();
+				String internal = internalAddresses() + ", host name " + hostName();
 				source.sendSuccess(() -> Component.literal("Internal addresses: " + internal).withStyle(ChatFormatting.GRAY), false);
 				if (!linkServer.lastRefusal().isEmpty()) {
 					source.sendSuccess(() -> Component.literal("Last refused: " + linkServer.lastRefusal()).withStyle(ChatFormatting.GRAY), false);

@@ -81,17 +81,21 @@ make the backup again after installing.
 
    ```json
    {
-     "host": "172.18.0.x",
+     "host": "<full server id of the mirror>, 172.18.0.x",
      "port": 25683,
      "secret": "the same key as in mirrorforge.json",
      "enabled": true
    }
    ```
 
-   - `host`: the mirror's **internal address**. It is shown on the mirror by
-     `/mirror status` ("Internal addresses") and in the startup log. The public
-     IP from the panel does not work on Kinetic, because both servers run on the
-     same machine and cannot reach each other through it ("Connect timed out").
+   - `host`: the mirror's **container name**, its full server id (Kinetic
+     panel → Settings → Server ID, or the mirror's startup log). It stays the
+     same after a restart. The internal address (172.18.0.x, shown by
+     `/mirror status`) works too, but can change with every restart. Several
+     hosts may be listed, separated by commas; they are tried in order. The
+     public IP from the panel does not work on Kinetic, because both servers
+     run on the same machine and cannot reach each other through it ("Connect
+     timed out").
    - `port`: the extra port from "Set up the mirror", step 3, **not** the
      Minecraft port
    - `secret`: copy it from `config/mirrorforge.json` on the mirror (copy and

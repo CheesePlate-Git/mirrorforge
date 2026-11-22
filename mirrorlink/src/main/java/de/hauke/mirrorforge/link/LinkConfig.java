@@ -13,7 +13,11 @@ import java.nio.file.Path;
 public final class LinkConfig {
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
-	/** Host of the mirror server, e.g. "144.76.92.72". */
+	/**
+	 * Host of the mirror server, e.g. "144.76.92.72". Several may be listed, separated by
+	 * commas; they are tried in order. On a hosting panel the mirror's container name stays the
+	 * same after a restart, while its internal address can change.
+	 */
 	public String host = "";
 	/** The extra port opened on the mirror for MirrorLink (not the Minecraft port). */
 	public int port = 0;

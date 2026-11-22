@@ -54,7 +54,10 @@ public final class LinkClient {
 		}
 	}
 
-	private final String host;
+	/** Hosts to try, in order (the config may list several, separated by commas). */
+	private final java.util.List<String> hosts;
+	/** Index of the host tried now or connected to. */
+	private volatile int hostIndex;
 	private final int port;
 	private final byte[] secret;
 	private final int dataVersion;
@@ -86,7 +89,16 @@ public final class LinkClient {
 	private Thread thread;
 
 	public LinkClient(String host, int port, byte[] secret, int dataVersion, Outbox outbox) {
-		this.host = host;
+		java.util.List<String> list = new java.util.ArrayList<>();
+		for (String h : host.split("[,\\s]+")) {
+			if (!h.isBlank()) {
+				list.add(h.trim());
+			}
+		}
+		if (list.isEmpty()) {
+			list.add(host.trim());
+		}
+		this.hosts = java.util.List.copyOf(list);
 		this.port = port;
 		this.secret = secret;
 		this.dataVersion = dataVersion;
@@ -205,7 +217,16 @@ public final class LinkClient {
 	}
 
 	public String target() {
-		return host + ":" + port;
+		return hosts.get(hostIndex) + ":" + port;
+	}
+
+	/** After a failed attempt: the next host of the list. True when the list starts over. */
+	private boolean nextHost() {
+		if (hosts.size() < 2) {
+			return true;
+		}
+		hostIndex = (hostIndex + 1) % hosts.size();
+		return hostIndex == 0;
 	}
 
 	// ------------------------------------------------------------------ connection loop
@@ -222,7 +243,7 @@ public final class LinkClient {
 			try {
 				Socket socket = new Socket();
 				socket.setTcpNoDelay(true);
-				socket.connect(new InetSocketAddress(host, port), CONNECT_TIMEOUT_MS);
+				socket.connect(new InetSocketAddress(hosts.get(hostIndex), port), CONNECT_TIMEOUT_MS);
 				SecureChannel newChannel = SecureChannel.connectAsClient(socket, secret, dataVersion);
 				channel = newChannel;
 				window = new Semaphore(WINDOW);
@@ -234,9 +255,16 @@ public final class LinkClient {
 				runSession(newChannel);
 			} catch (SecureChannel.AuthException e) {
 				lastError = e.getMessage();
-				LOGGER.error("Mirror at {} refused the connection: {}. Retrying in 5 minutes.", target(), e.getMessage());
 				state = State.REFUSED;
-				sleepQuietly(AUTH_RETRY_MS);
+				if (hosts.size() > 1) {
+					// Maybe another server took this address; try the next one.
+					LOGGER.warn("{} refused the connection: {}. Trying the next host.", target(), e.getMessage());
+					nextHost();
+					sleepQuietly(MIN_RETRY_MS);
+				} else {
+					LOGGER.error("Mirror at {} refused the connection: {}. Retrying in 5 minutes.", target(), e.getMessage());
+					sleepQuietly(AUTH_RETRY_MS);
+				}
 				continue;
 			} catch (IOException e) {
 				if (running && !paused) {
@@ -245,6 +273,10 @@ public final class LinkClient {
 						LOGGER.warn("Connection to mirror lost: {}", lastError);
 					} else {
 						LOGGER.debug("Could not connect to mirror at {}: {}", target(), lastError);
+						if (!nextHost()) {
+							// Try the next host right away; wait only after the whole list failed.
+							continue;
+						}
 					}
 				}
 			} catch (InterruptedException e) {
