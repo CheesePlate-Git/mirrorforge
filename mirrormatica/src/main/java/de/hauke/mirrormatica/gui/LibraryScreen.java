@@ -176,15 +176,28 @@ public final class LibraryScreen extends Screen {
 	private void hide(String project, String section) {
 		SchematicPlacementManager manager = DataManager.getSchematicPlacementManager();
 		for (SchematicPlacement p : shown(project, section)) {
+			AutoPlacer.forget(p);
 			manager.removeSchematicPlacement(p);
 		}
 	}
 
+	/**
+	 * Places the complete schematic, so blocks that are already right show no overlay. The delta
+	 * (only what survival still needs) is saved next to it for Litematica's material list.
+	 */
 	private void show(Entry e, String section) {
-		LibraryVersion v = e.version(!onMirror());
 		hide(e.name, section);
-		fileAction("show", e.name, v.version, section);
+		fileAction("show", e.name, e.version(false).version, section);
+		fetchDelta(e, section);
 		status = Component.literal("Loading " + e.name + (section.isEmpty() ? "" : " / " + section) + "...").withStyle(ChatFormatting.GRAY);
+	}
+
+	/** Saves the newest delta into the project folder without placing it. */
+	private static void fetchDelta(Entry e, String section) {
+		LibraryVersion delta = e.version(true);
+		if (delta != null && delta.delta && (section.isEmpty() || hasPart(delta, section))) {
+			fileAction("download", e.name, delta.version, section);
+		}
 	}
 
 	private static void fileAction(String op, String project, int version, String section) {
@@ -280,9 +293,10 @@ public final class LibraryScreen extends Screen {
 		if (!e.area()) {
 			LibraryVersion full = e.version(false);
 			boolean saved = full != null && (section.isEmpty() || hasPart(full, section));
-			list.add(new Action("↓", saved ? WHITE : DARK, "Download the complete schematic into your schematics folder", () -> {
+			list.add(new Action("↓", saved ? WHITE : DARK, "Download the complete schematic and the delta (for the material list) into your schematics folder", () -> {
 				if (saved) {
 					fileAction("download", e.name, full.version, section);
+					fetchDelta(e, section);
 				} else {
 					status = Component.literal("Save the project first.").withStyle(ChatFormatting.RED);
 				}
@@ -302,9 +316,10 @@ public final class LibraryScreen extends Screen {
 		if (!e.area() && !onMirror()) {
 			// On creative the build itself is right there; showing it is only useful on survival.
 			boolean isShown = !shown(e.name, section).isEmpty();
-			LibraryVersion v = e.version(!onMirror());
+			LibraryVersion v = e.version(false);
 			boolean saved = v != null && (section.isEmpty() || hasPart(v, section));
-			list.add(new Action(isShown ? "Hide" : "Show", saved ? AQUA : DARK, isShown ? "Hide it in Litematica" : "Show in Litematica what is still missing here", () -> {
+			list.add(new Action(isShown ? "Hide" : "Show", saved ? AQUA : DARK, isShown ? "Hide it in Litematica"
+				: "Place it in Litematica: blocks already right show nothing, missing ones blue, wrong ones red, ones to remove purple", () -> {
 				if (isShown) {
 					hide(e.name, section);
 				} else if (saved) {

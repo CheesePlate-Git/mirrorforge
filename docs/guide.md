@@ -1,6 +1,6 @@
 # MirrorForge 0.4.0 – Update and usage
 
-As of 2026-11-21 · Minecraft 1.21.10 · Fabric
+As of 2026-11-22 · Minecraft 1.21.10 · Fabric
 
 ## What 0.4.0 adds
 
@@ -11,9 +11,16 @@ As of 2026-11-21 · Minecraft 1.21.10 · Fabric
   box is a section. **Save** keeps the current build for survival, **↓**
   downloads the complete schematic, **Edit** + **Overwrite** changes a
   project.
-- On survival **Show** places only what is still missing.
+- On survival **Show** places the complete schematic (blocks already right
+  show nothing); the delta, only what is still missing, is saved next to it
+  for the material list. **↓** saves both.
+- Project zones may overlap.
 - Shared placements work like Syncmatica: **Share** in Litematica's placement
-  list, the **Shared placements** screen in Litematica's main menu.
+  list, the **Shared placements** screen in Litematica's main menu (with
+  **↓** to save a copy). They are the same on both servers: the mirror keeps
+  the list, survival hands its own placements over once.
+- Chunks kept loaded without a player nearby (chunk loaders, ender pearls)
+  are synced on the mirror too; only chunks a player sees wait.
 - Everything is public; anyone may change or delete any project or shared
   placement, and no player names are shown.
 - Removed: `/project`, `/share`, `/unshare`, `/placements`, the library chat

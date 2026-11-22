@@ -45,7 +45,24 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 		ServerLifecycleEvents.SERVER_STARTING.register(MirrorLink::onStarting);
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			// Shared placements and the library menu work even before the link is set up.
-			placements = new PlacementService(server.getWorldPath(LevelResource.ROOT).resolve("mirrorlink").resolve("placements"));
+			// The mirror keeps the shared placements; survival keeps a copy for when the mirror is down.
+			placements = new PlacementService(server.getWorldPath(LevelResource.ROOT).resolve("mirrorlink").resolve("placements"),
+				new PlacementService.Remote() {
+					@Override
+					public boolean connected() {
+						LinkClient c = client;
+						return c != null && c.isConnected();
+					}
+
+					@Override
+					public java.util.concurrent.CompletableFuture<PlacementService.Answer> request(String op, String json, byte[] data) {
+						LinkClient c = client;
+						if (c == null) {
+							return java.util.concurrent.CompletableFuture.failedFuture(new java.io.IOException("mirror not connected"));
+						}
+						return c.libraryRequest(op, json, data).thenApply(m -> new PlacementService.Answer(m.json(), m.data()));
+					}
+				});
 			placements.start(server);
 			libraryCommands = new LibraryCommands(server, Payloads.ROLE_SURVIVAL, new RemoteLibrary(() -> client), placements);
 			startClient();

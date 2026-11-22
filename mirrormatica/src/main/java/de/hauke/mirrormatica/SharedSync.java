@@ -52,6 +52,8 @@ public final class SharedSync {
 	private static final Map<String, SchematicPlacement> PENDING_ADOPT = new HashMap<>();
 	private static final Set<String> REQUESTED = new HashSet<>();
 	private static final Map<String, Boolean> SHA_OK = new HashMap<>();
+	/** Files the player wants a copy of (the ↓ button), by hash. */
+	private static final Set<String> DOWNLOAD_WANTED = new HashSet<>();
 
 	private SharedSync() {
 	}
@@ -126,6 +128,14 @@ public final class SharedSync {
 	static void onFile(String sha, Path file) {
 		REQUESTED.remove(sha);
 		SHA_OK.put(file.toString(), Boolean.TRUE);
+		if (DOWNLOAD_WANTED.remove(sha)) {
+			for (Managed m : MANAGED.values()) {
+				if (m.info.sha256.equals(sha)) {
+					saveCopy(m.info, file);
+					break;
+				}
+			}
+		}
 		for (Managed m : MANAGED.values()) {
 			if (m.info.sha256.equals(sha) && m.placement == null && !m.hiddenLocally) {
 				create(m, file);
@@ -147,6 +157,45 @@ public final class SharedSync {
 		} else {
 			m.hiddenLocally = false;
 			show(m);
+		}
+	}
+
+	/** Saves a copy of a shared schematic under its own name, without placing it. */
+	public static void download(String id) {
+		Managed m = MANAGED.get(id);
+		if (m == null) {
+			return;
+		}
+		Path cached = fileFor(m.info);
+		if (Files.isRegularFile(cached) && shaMatches(cached, m.info.sha256)) {
+			saveCopy(m.info, cached);
+			return;
+		}
+		DOWNLOAD_WANTED.add(m.info.sha256);
+		if (REQUESTED.add(m.info.sha256)) {
+			ClientPlayNetworking.send(new Payloads.FileRequest("placement", m.info.sha256));
+		}
+		Mirrormatica.chat(Component.literal("Downloading \"" + m.info.name + "\"...").withStyle(ChatFormatting.GRAY));
+	}
+
+	private static void saveCopy(SharedPlacement p, Path from) {
+		String name = Hashing.safeFileName(p.fileName.isBlank() ? p.name + ".litematic" : p.fileName);
+		if (!name.endsWith(".litematic")) {
+			name += ".litematic";
+		}
+		Path target = AutoPlacer.folder("shared").resolve(name);
+		try {
+			if (Files.isRegularFile(target) && !Hashing.sha256(target).equals(p.sha256)) {
+				// Another schematic has that name already: keep both.
+				target = target.resolveSibling(name.substring(0, name.length() - ".litematic".length()) + "-" + p.sha256.substring(0, 8) + ".litematic");
+			}
+			if (!target.equals(from)) {
+				Files.createDirectories(target.getParent());
+				Files.copy(from, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+			}
+			Mirrormatica.chat(Component.literal("Downloaded to schematics/MirrorForge/shared/" + target.getFileName()).withStyle(ChatFormatting.GREEN));
+		} catch (IOException e) {
+			Mirrormatica.chat(Component.literal("Could not save " + name + ": " + e.getMessage()).withStyle(ChatFormatting.RED));
 		}
 	}
 
@@ -257,6 +306,7 @@ public final class SharedSync {
 		MANAGED.clear();
 		PENDING_ADOPT.clear();
 		REQUESTED.clear();
+		DOWNLOAD_WANTED.clear();
 	}
 
 	// ------------------------------------------------------------------ helpers

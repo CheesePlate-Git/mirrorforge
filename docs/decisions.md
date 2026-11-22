@@ -2,6 +2,25 @@
 
 Newest entries first.
 
+## 2026-11-22 (0.4.0, shared placements on both servers)
+
+- **Zones may overlap.** Protection is per chunk and every zone exports its own
+  box, so nothing needs disjoint zones. Sections of one project still must not
+  overlap.
+- **Show places the complete schematic**, not the delta: blocks that are
+  already right then show no overlay. The delta is saved next to it for the
+  material list; ↓ also saves both. A delta loaded by hand is not drawn while
+  the complete schematic of the same project is shown.
+- **Ghost placements fixed:** Mirrormatica enabled placements again after a
+  dimension change even when they had been removed, which put them back into
+  Litematica's render cache without a list entry. Removed placements are now
+  dropped from its tracking.
+- **One list of shared placements, kept by the mirror.** Survival forwards
+  share/move/remove over MirrorLink, asks for the list every 2 s and keeps a
+  copy plus the files players asked for. Survival's own earlier placements
+  (and its Syncmatica import) are handed to the mirror once; duplicates (same
+  file, spot, rotation, mirror) are skipped. Shared placements got a ↓ button.
+
 ## 2026-11-21 (0.4.0, one-screen library)
 
 - **One screen, no commands:** `/library` and Litematica's main menu open the

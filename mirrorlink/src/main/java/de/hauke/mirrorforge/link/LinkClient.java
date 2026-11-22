@@ -142,6 +142,11 @@ public final class LinkClient {
 	 * not connected or does not answer in time.
 	 */
 	public CompletableFuture<Messages.LibraryMessage> libraryRequest(String op, String json) {
+		return libraryRequest(op, json, new byte[0]);
+	}
+
+	/** Same, with file bytes (shared placements). */
+	public CompletableFuture<Messages.LibraryMessage> libraryRequest(String op, String json, byte[] data) {
 		CompletableFuture<Messages.LibraryMessage> future = new CompletableFuture<>();
 		SecureChannel session = channel;
 		if (state != State.CONNECTED || session == null || session.isClosed()) {
@@ -152,7 +157,7 @@ public final class LinkClient {
 		libraryRequests.put(id, future);
 		librarySender.execute(() -> {
 			try {
-				session.send(Protocol.LIB_REQUEST, new Messages.LibraryMessage(id, op, json, new byte[0]).encode());
+				session.send(Protocol.LIB_REQUEST, new Messages.LibraryMessage(id, op, json, data).encode());
 			} catch (IOException e) {
 				libraryRequests.remove(id);
 				future.completeExceptionally(e);

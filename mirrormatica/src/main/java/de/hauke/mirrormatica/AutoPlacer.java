@@ -11,6 +11,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.Set;
 import java.util.Map;
 import java.util.WeakHashMap;
 import net.minecraft.ChatFormatting;
@@ -99,6 +102,7 @@ public final class AutoPlacer {
 		// A re-download of the same file replaces its old placement instead of adding a second one.
 		for (SchematicPlacement existing : new ArrayList<>(manager.getAllSchematicsPlacements())) {
 			if (existing.getSchematicFile() != null && ClientIndex.key(existing.getSchematicFile()).equals(ClientIndex.key(file))) {
+				forget(existing);
 				manager.removeSchematicPlacement(existing);
 			}
 		}
@@ -145,8 +149,28 @@ public final class AutoPlacer {
 		});
 		track(placement, entry.dimension);
 		lastPlaced = placement;
-		Mirrormatica.chat(Component.literal("Mirrormatica moved " + entry.project + " v" + entry.version + " to its spot: "
-			+ origin.getX() + " " + origin.getY() + " " + origin.getZ() + ".").withStyle(ChatFormatting.GREEN));
+		Mirrormatica.chat(Component.literal("Mirrormatica moved " + entry.project + " v" + entry.version + (entry.delta ? " delta" : "")
+			+ " to its spot: " + origin.getX() + " " + origin.getY() + " " + origin.getZ() + ".").withStyle(ChatFormatting.GREEN));
+		if (entry.delta && completeShown(entry.project, placement)) {
+			// Two overlays on top of each other are confusing; the delta is only needed for its material list.
+			placement.setRenderSchematic(false);
+			Mirrormatica.chat(Component.literal("The complete schematic of " + entry.project + " is already shown, so this delta is not drawn. "
+				+ "Use it for the material list.").withStyle(ChatFormatting.GRAY));
+		}
+	}
+
+	/** Whether a complete (not delta) schematic of the project is placed, other than {@code except}. */
+	private static boolean completeShown(String project, SchematicPlacement except) {
+		for (SchematicPlacement p : DataManager.getSchematicPlacementManager().getAllSchematicsPlacements()) {
+			if (p == except || p.getSchematicFile() == null || !p.isRenderingEnabled()) {
+				continue;
+			}
+			ClientIndex.Entry other = ClientIndex.byPath(p.getSchematicFile());
+			if (other != null && !other.delta && other.project.equals(project)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	static void track(SchematicPlacement placement, String dimension) {
@@ -154,10 +178,23 @@ public final class AutoPlacer {
 		updateDimension(placement, dimension);
 	}
 
-	/** Shows placements only in their own dimension. */
+	/**
+	 * Shows placements only in their own dimension. Placements that are no longer in Litematica's
+	 * list are dropped first: enabling one again would put it back into Litematica's render cache,
+	 * and it would show up as a ghost with no entry in the placement list.
+	 */
 	static void tickDimensions() {
+		if (DIMENSIONS.isEmpty()) {
+			return;
+		}
+		Set<SchematicPlacement> present = Collections.newSetFromMap(new IdentityHashMap<>());
+		present.addAll(DataManager.getSchematicPlacementManager().getAllSchematicsPlacements());
 		for (Map.Entry<SchematicPlacement, String> e : new ArrayList<>(DIMENSIONS.entrySet())) {
-			updateDimension(e.getKey(), e.getValue());
+			if (present.contains(e.getKey())) {
+				updateDimension(e.getKey(), e.getValue());
+			} else {
+				forget(e.getKey());
+			}
 		}
 	}
 
@@ -173,7 +210,7 @@ public final class AutoPlacer {
 		}
 	}
 
-	static void forget(SchematicPlacement placement) {
+	public static void forget(SchematicPlacement placement) {
 		DIMENSIONS.remove(placement);
 		HIDDEN_BY_DIMENSION.remove(placement);
 		if (lastPlaced == placement) {

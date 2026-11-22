@@ -41,7 +41,7 @@ Every button explains itself when you hover over it.
 1. Take Litematica's area selection tool and select the area. Each box of the
    selection becomes a **section** (a building or part of the project). One
    box is fine too. Box names like `1 walls`, `2 roof` give the order.
-   Sections must not overlap.
+   Sections of one project must not overlap; different projects may.
 2. Open the library. The bottom bar shows "Your selection: N boxes, size".
 3. Type a name (a-z, 0-9, `-`, `_`).
 4. Choose **Build** (a project you build and save) or **Protected** (an area
@@ -61,7 +61,7 @@ From right to left in each row:
 | Button | What happens |
 |---|---|
 | **✕** | Asks "Delete?"; a second click deletes the project for everyone: the zone and all its saved states. The blocks stay in the world, but the sync from survival can overwrite them again. Anyone may delete any project. |
-| **↓** | Downloads the complete schematic of the last save into `schematics/MirrorForge/<project>/` (e.g. `farm-v6.litematic`). It is only saved, not placed. Its sections are sub-regions in that one file. Grey until the project was saved once. |
+| **↓** | Downloads the complete schematic of the last save into `schematics/MirrorForge/<project>/` (e.g. `farm-v6.litematic`), and next to it the delta (`farm-v7-delta.litematic`, only what survival still needs, for the material list). Both are only saved, not placed. Sections are sub-regions in each file. Grey until the project was saved once. |
 | **Edit** | Makes the project your Litematica selection (one box per section) and puts its name into the bottom bar. Change the boxes in Litematica's Area Editor, then press **Overwrite**. |
 | **Save** | Keeps the current build as the new state for survival. The server writes a complete copy (used by ↓) and a copy with only what survival still needs (used by Show on survival). Survival sees it right away. Build projects only. |
 
@@ -92,14 +92,23 @@ here.
 
 | Button | What happens |
 |---|---|
-| **↓** | Downloads the complete schematic (same file as on creative); only saved, not placed. |
-| **Show** | Downloads what survival still needs and places it in Litematica at its exact spot: blocks already there are left out, blocks to remove are marked as air. The sections are sub-regions; step through them in Litematica. |
-| **Hide** | Removes that placement from Litematica again. Only changes what you see. |
+| **↓** | Downloads the complete schematic and the delta (same files as on creative); only saved, not placed. |
+| **Show** | Places the complete schematic in Litematica at its exact spot. Blocks that are already right show nothing, missing ones are blue, wrong ones red, ones to remove purple. The delta is saved next to it, not placed. The sections are sub-regions; step through them in Litematica. |
+| **Hide** | Removes the placements of that project from Litematica again. Only changes what you see. |
+
+**Material list:** load the delta file (`…-delta.litematic`) through Litematica's menu
+and open its material list: it counts only what survival still needs. Mirrormatica moves
+the delta to its spot. If the complete schematic is already shown, the delta is not drawn,
+so the two overlays don't lie on top of each other.
 
 ## Shared placements (like Syncmatica)
 
+Shared placements are the same on both servers. The mirror keeps the list;
+survival gets it from there and keeps a copy, so they still show while the
+mirror is down (they just can't be changed then).
+
 **Sharing:** load a schematic in Litematica as usual, open Litematica's
-placement list and press **Share** on its entry. Everyone on the server now
+placement list and press **Share** on its entry. Everyone on both servers now
 sees it at the same spot. Moving, rotating or mirroring it in Litematica is
 sent to everyone. **Unshare** on the same entry takes it back.
 
@@ -108,6 +117,7 @@ with the distance to you:
 
 | Button | What happens |
 |---|---|
+| **↓** | Saves the schematic as `schematics/MirrorForge/shared/<name>.litematic`, without placing it. |
 | **Show / Hide** | Shows or hides it only for you. |
 | **✕** | Asks "Remove for all?"; a second click removes it for everyone. Anyone may remove any placement. |
 
@@ -115,8 +125,8 @@ with the distance to you:
 
 | What | Folder |
 |---|---|
-| ↓ downloads and Show | `schematics/MirrorForge/<project>/` |
-| Shared placements | `schematics/MirrorForge/shared/` |
+| ↓ downloads and Show (complete + delta) | `schematics/MirrorForge/<project>/` |
+| Shared placements (↓ copies and the files they are shown from) | `schematics/MirrorForge/shared/` |
 
 The position of a file is stored inside the `.litematic` (and in
 `config/mirrorforge/index.json`). If you load such a file through

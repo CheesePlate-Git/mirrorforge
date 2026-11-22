@@ -12,8 +12,9 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 
 /**
- * The shared placements of this server (what Syncmatica's menu showed). Share a placement with
- * the Share button in Litematica's placement list; here you show, hide or remove them.
+ * The shared placements (what Syncmatica's menu showed), the same on both servers. Share a
+ * placement with the Share button in Litematica's placement list; here you show, hide, download
+ * or remove them.
  */
 public final class SharedPlacementsScreen extends Screen {
 	private static final int ROW = 20;
@@ -72,6 +73,8 @@ public final class SharedPlacementsScreen extends Screen {
 					});
 			}
 			boolean shown = SharedSync.isShown(p.id);
+			bx = button(g, "↓", 0xFFFFFFFF, bx, y, mouseX, mouseY, "Download the schematic into schematics/MirrorForge/shared/",
+				() -> SharedSync.download(p.id));
 			bx = button(g, shown ? "Hide" : "Show", 0xFF55FFFF, bx, y, mouseX, mouseY, "Only changes what you see", () -> SharedSync.toggle(p.id));
 			String where = p.dimension.replace("minecraft:", "");
 			if (mc.player != null && mc.level != null && mc.level.dimension().location().toString().equals(p.dimension)) {
