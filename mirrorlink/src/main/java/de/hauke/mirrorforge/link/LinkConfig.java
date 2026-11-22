@@ -25,6 +25,8 @@ public final class LinkConfig {
 	public String secret = "";
 	/** Set to false to keep collecting changes without connecting. */
 	public boolean enabled = true;
+	/** Chat shared with the mirror and Discord. */
+	public de.hauke.mirrorforge.shared.server.chat.ChatSettings chat = new de.hauke.mirrorforge.shared.server.chat.ChatSettings();
 
 	public boolean isComplete() {
 		return !host.isBlank() && port > 0 && port <= 65535 && !secret.isBlank();
@@ -36,10 +38,18 @@ public final class LinkConfig {
 			config.save(file);
 			return config;
 		}
+		LinkConfig config;
 		try (Reader reader = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
-			LinkConfig config = GSON.fromJson(reader, LinkConfig.class);
-			return config != null ? config : new LinkConfig();
+			config = GSON.fromJson(reader, LinkConfig.class);
 		}
+		if (config == null) {
+			config = new LinkConfig();
+		}
+		if (config.chat == null) {
+			config.chat = new de.hauke.mirrorforge.shared.server.chat.ChatSettings();
+		}
+		config.save(file); // also writes new fields with their defaults
+		return config;
 	}
 
 	public void save(Path file) throws IOException {

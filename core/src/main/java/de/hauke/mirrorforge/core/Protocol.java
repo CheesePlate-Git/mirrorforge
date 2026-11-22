@@ -15,6 +15,7 @@ package de.hauke.mirrorforge.core;
  *   mirror   -> CHUNK_REQUEST  please (re)send these chunks (for the base of project zones)
  *   survival -> LIB_REQUEST    library question of a player on survival
  *   mirror   -> LIB_RESPONSE   the answer, with the same request id
+ *   both     -> CHAT           a chat line or game event of the sending server (or from Discord)
  * </pre>
  *
  * <p>World data still only flows from survival to the mirror: a chunk request only names
@@ -52,4 +53,6 @@ public final class Protocol {
 	public static final byte CHUNK_REQUEST = 22;
 	public static final byte LIB_REQUEST = 30;
 	public static final byte LIB_RESPONSE = 31;
+	/** Older versions ignore unknown frames, so chat needs no new protocol version. */
+	public static final byte CHAT = 40;
 }

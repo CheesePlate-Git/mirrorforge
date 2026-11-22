@@ -1,6 +1,17 @@
-# MirrorForge 0.4.0 – Update and usage
+# MirrorForge 0.5.0 – Update and usage
 
 As of 2026-11-22 · Minecraft 1.21.10 · Fabric
+
+## What 0.5.0 adds
+
+- **Shared chat:** survival and mirror show each other's chat, with the server
+  in front of every name (`<[Survival] Steve> hi`). Joins, deaths and
+  advancements are shared too. Turn it off with `"sync": false` in the `chat`
+  part of either config.
+- **Discord:** optionally the chat of both servers goes into a Discord
+  channel, and messages from there show up in game. Setup is in
+  [`chat.md`](chat.md).
+- Update both server mods; the client mod is unchanged.
 
 ## What 0.4.0 adds
 

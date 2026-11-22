@@ -87,6 +87,9 @@ public final class LinkClient {
 	private volatile SecureChannel channel;
 	private volatile Semaphore window;
 	private Thread thread;
+	/** Chat lines from the mirror. */
+	private volatile java.util.function.Consumer<Messages.ChatLine> chatHandler = line -> {
+	};
 
 	public LinkClient(String host, int port, byte[] secret, int dataVersion, Outbox outbox) {
 		java.util.List<String> list = new java.util.ArrayList<>();
@@ -180,6 +183,25 @@ public final class LinkClient {
 
 	public boolean isConnected() {
 		return state == State.CONNECTED;
+	}
+
+	public void setChatHandler(java.util.function.Consumer<Messages.ChatLine> handler) {
+		this.chatHandler = handler;
+	}
+
+	/** Sends a chat line to the mirror; dropped when not connected (chat is not worth queueing). */
+	public void sendChat(Messages.ChatLine line) {
+		SecureChannel session = channel;
+		if (state != State.CONNECTED || session == null || session.isClosed()) {
+			return;
+		}
+		librarySender.execute(() -> {
+			try {
+				session.send(Protocol.CHAT, line.encode());
+			} catch (IOException e) {
+				LOGGER.debug("Could not send a chat line: {}", e.getMessage());
+			}
+		});
 	}
 
 	// ------------------------------------------------------------------ status for /mirror status
@@ -366,6 +388,7 @@ public final class LinkClient {
 							waiting.complete(answer);
 						}
 					}
+					case Protocol.CHAT -> chatHandler.accept(Messages.ChatLine.decode(frame.payload()));
 					default -> LOGGER.debug("Ignoring unknown frame type {}", frame.type());
 				}
 			}

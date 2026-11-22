@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "de.hauke.mirrorforge.shared.mixin",
+	"compatibilityLevel": "JAVA_21",
+	"server": [
+		"ChatNameMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

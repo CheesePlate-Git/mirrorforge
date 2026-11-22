@@ -7,6 +7,7 @@ import de.hauke.mirrorforge.shared.net.Payloads;
 import de.hauke.mirrorforge.shared.server.ClientNet;
 import de.hauke.mirrorforge.shared.server.LibraryCommands;
 import de.hauke.mirrorforge.shared.server.PlacementService;
+import de.hauke.mirrorforge.shared.server.chat.ChatBridge;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -39,6 +40,7 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 	private static ScheduledExecutorService timer;
 	private static PlacementService placements;
 	private static LibraryCommands libraryCommands;
+	private static ChatBridge chat;
 
 	@Override
 	public void onInitializeServer() {
@@ -65,11 +67,15 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 				});
 			placements.start(server);
 			libraryCommands = new LibraryCommands(server, Payloads.ROLE_SURVIVAL, new RemoteLibrary(() -> client), placements);
-			startClient();
+			startClient(server);
 		});
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			if (timer != null) {
 				timer.shutdownNow();
+			}
+			if (chat != null) {
+				chat.stop();
+				chat = null;
 			}
 			stopClient();
 		});
@@ -79,6 +85,7 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 			registerCommands(dispatcher);
 			LibraryCommands.register(dispatcher, () -> libraryCommands);
 		});
+		ChatBridge.registerEvents();
 		ClientNet.init(Payloads.ROLE_SURVIVAL, player -> {
 			if (placements != null) {
 				placements.sendList(player);
@@ -101,7 +108,7 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 		timer.scheduleWithFixedDelay(MirrorLink::saveOutbox, OUTBOX_SAVE_INTERVAL_S, OUTBOX_SAVE_INTERVAL_S, TimeUnit.SECONDS);
 	}
 
-	private static void startClient() {
+	private static void startClient(MinecraftServer server) {
 		Path configFile = FabricLoader.getInstance().getConfigDir().resolve("mirrorlink.json");
 		LinkConfig config;
 		try {
@@ -111,6 +118,14 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 			LOGGER.error(setupProblem);
 			return;
 		}
+		// Chat works without the link too (Discord only).
+		chat = new ChatBridge(server, config.chat, "Survival", ChatFormatting.GREEN, version(), line -> {
+			LinkClient c = client;
+			if (c != null) {
+				c.sendChat(line);
+			}
+		});
+		chat.start();
 		if (!config.enabled) {
 			setupProblem = "disabled in config/mirrorlink.json";
 			LOGGER.info("MirrorLink is disabled in config. Changes are still collected.");
@@ -132,8 +147,15 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 		setupProblem = null;
 		int dataVersion = SharedConstants.getCurrentVersion().dataVersion().version();
 		client = new LinkClient(config.host.trim(), config.port, secret, dataVersion, outbox);
+		ChatBridge bridge = chat;
+		client.setChatHandler(bridge::fromLink);
 		client.start();
 		LOGGER.info("MirrorLink started, sending changes to {}", client.target());
+	}
+
+	private static String version() {
+		return FabricLoader.getInstance().getModContainer("mirrorlink")
+			.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev");
 	}
 
 	private static void stopClient() {
@@ -162,6 +184,11 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 	private static int status(CommandContext<CommandSourceStack> ctx) {
 		CommandSourceStack source = ctx.getSource();
 		int pending = outbox != null ? outbox.size() : 0;
+		if (chat != null) {
+			for (String line : chat.statusLines()) {
+				source.sendSuccess(() -> Component.literal(line).withStyle(ChatFormatting.GRAY), false);
+			}
+		}
 		if (client == null) {
 			source.sendSuccess(() -> Component.literal("MirrorLink: not running (" + setupProblem + ")").withStyle(ChatFormatting.YELLOW), false);
 			source.sendSuccess(() -> Component.literal("Waiting chunks: " + pending), false);

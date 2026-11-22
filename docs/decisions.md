@@ -2,6 +2,22 @@
 
 Newest entries first.
 
+## 2026-11-22 (0.5.0, shared chat and Discord)
+
+- **Chat goes over MirrorLink** as a new frame type. Older versions ignore
+  unknown frames, so no protocol version change is needed. Chat isn't
+  queued: what is said while the link is down is lost, the same as with a
+  normal chat.
+- **Lines from the other server are sent to each player** instead of being
+  broadcast. A broadcast would count as a message of this server and would be
+  sent back.
+- **The server tag goes into the sender's name**, not into the message. The
+  signed message stays unchanged, so chat signing and reporting keep working.
+- **Discord without a library:** posting uses the REST API or a webhook, and
+  reading uses the gateway through Java's built-in WebSocket. Pings are
+  turned off for all posts. Discord runs on one server only, which sends
+  what it gets over the link, so each line arrives in Discord once.
+
 ## 2026-11-22 (0.4.1, link host by container name)
 
 - **The mirror's internal address changes on restarts** (172.18.0.13 → .17 →

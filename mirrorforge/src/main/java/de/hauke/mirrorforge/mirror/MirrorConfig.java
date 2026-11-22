@@ -27,6 +27,8 @@ public final class MirrorConfig {
 	public int maxAreaChunks = 1024;
 	/** Library storage per player in MB (all versions of all their projects). */
 	public int maxLibraryMbPerPlayer = 256;
+	/** Chat shared with survival and Discord. */
+	public de.hauke.mirrorforge.shared.server.chat.ChatSettings chat = new de.hauke.mirrorforge.shared.server.chat.ChatSettings();
 
 	public static MirrorConfig load(Path file) throws IOException {
 		if (Files.notExists(file)) {

@@ -48,6 +48,15 @@ public final class LinkServer {
 	private volatile Function<Messages.LibraryMessage, Messages.LibraryMessage> libraryHandler;
 	/** Chunks still needed for the base of project zones; re-requested on every connect. */
 	private volatile Supplier<List<ChunkKey>> pendingBaseChunks = List::of;
+	/** Chat lines from survival. */
+	private volatile java.util.function.Consumer<Messages.ChatLine> chatHandler = line -> {
+	};
+	/** Sends chat off the server thread: a slow connection must not lag the mirror. */
+	private final java.util.concurrent.ExecutorService chatSender = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+		Thread t = new Thread(r, "MirrorForge-Chat");
+		t.setDaemon(true);
+		return t;
+	});
 
 	private static final class Failures {
 		int count;
@@ -76,6 +85,7 @@ public final class LinkServer {
 
 	public void stop() {
 		running = false;
+		chatSender.shutdownNow();
 		try {
 			if (listener != null) {
 				listener.close();
@@ -91,6 +101,25 @@ public final class LinkServer {
 
 	public void setLibraryHandler(Function<Messages.LibraryMessage, Messages.LibraryMessage> handler) {
 		this.libraryHandler = handler;
+	}
+
+	public void setChatHandler(java.util.function.Consumer<Messages.ChatLine> handler) {
+		this.chatHandler = handler;
+	}
+
+	/** Sends a chat line to survival; dropped when survival is not connected. */
+	public void sendChat(Messages.ChatLine line) {
+		SecureChannel current = session;
+		if (current == null || current.isClosed()) {
+			return;
+		}
+		chatSender.execute(() -> {
+			try {
+				current.send(Protocol.CHAT, line.encode());
+			} catch (IOException e) {
+				LOGGER.debug("Could not send a chat line: {}", e.getMessage());
+			}
+		});
 	}
 
 	public void setPendingBaseChunks(Supplier<List<ChunkKey>> supplier) {
@@ -218,6 +247,7 @@ public final class LinkServer {
 					case Protocol.PONG -> {
 						// survival answered our keep-alive; nothing to do
 					}
+					case Protocol.CHAT -> chatHandler.accept(Messages.ChatLine.decode(frame.payload()));
 					default -> LOGGER.debug("Ignoring unknown frame type {}", frame.type());
 				}
 			}
