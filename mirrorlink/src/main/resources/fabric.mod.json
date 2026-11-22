@@ -15,7 +15,8 @@
 		]
 	},
 	"mixins": [
-		"mirrorlink.mixins.json"
+		"mirrorlink.mixins.json",
+		"mirrorlink-chat.mixins.json"
 	],
 	"depends": {
 		"fabricloader": ">=0.17.0",

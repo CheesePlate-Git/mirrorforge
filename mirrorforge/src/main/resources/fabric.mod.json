@@ -15,7 +15,8 @@
 		]
 	},
 	"mixins": [
-		"mirrorforge.mixins.json"
+		"mirrorforge.mixins.json",
+		"mirrorforge-chat.mixins.json"
 	],
 	"depends": {
 		"fabricloader": ">=0.17.0",

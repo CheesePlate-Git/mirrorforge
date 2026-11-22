@@ -147,6 +147,41 @@ public final class Messages {
 		}
 	}
 
+	/**
+	 * A chat line shared between the servers.
+	 *
+	 * @param kind   {@link #CHAT} (a player wrote something), {@link #EVENT} (joins, deaths, …,
+	 *               already worded in {@code text}) or {@link #DISCORD} (written in Discord)
+	 * @param server name of the server it happened on ("Survival", "Mirror", "Discord")
+	 * @param color  color of the server's tag, a Minecraft color name like "green"
+	 * @param name   player name, empty for events
+	 * @param uuid   player uuid as text, empty if unknown
+	 * @param text   the message
+	 */
+	public record ChatLine(byte kind, String server, String color, String name, String uuid, String text) {
+		public static final byte CHAT = 0;
+		public static final byte EVENT = 1;
+		public static final byte DISCORD = 2;
+		/** Longest text sent over the link; writeUTF allows 65535 bytes. */
+		public static final int MAX_TEXT = 4000;
+
+		public byte[] encode() {
+			return write(out -> {
+				out.writeByte(kind);
+				out.writeUTF(server);
+				out.writeUTF(color);
+				out.writeUTF(name);
+				out.writeUTF(uuid);
+				out.writeUTF(text.length() > MAX_TEXT ? text.substring(0, MAX_TEXT) : text);
+			});
+		}
+
+		public static ChatLine decode(byte[] payload) throws IOException {
+			DataInputStream in = new DataInputStream(new ByteArrayInputStream(payload));
+			return new ChatLine(in.readByte(), in.readUTF(), in.readUTF(), in.readUTF(), in.readUTF(), in.readUTF());
+		}
+	}
+
 	@FunctionalInterface
 	private interface Writer {
 		void write(DataOutputStream out) throws IOException;

@@ -17,6 +17,7 @@ import de.hauke.mirrorforge.shared.server.LibraryCommands;
 import de.hauke.mirrorforge.shared.server.LibraryWire;
 import de.hauke.mirrorforge.shared.server.PlacementService;
 import de.hauke.mirrorforge.shared.server.PlayerRef;
+import de.hauke.mirrorforge.shared.server.chat.ChatBridge;
 import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.NetworkInterface;
@@ -65,6 +66,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 	private static PlacementService placements;
 	private static ProjectCommands projectCommands;
 	private static LibraryCommands libraryCommands;
+	private static ChatBridge chat;
 
 	@Override
 	public void onInitializeServer() {
@@ -72,6 +74,10 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
 			if (timer != null) {
 				timer.shutdownNow();
+			}
+			if (chat != null) {
+				chat.stop();
+				chat = null;
 			}
 			if (linkServer != null) {
 				linkServer.stop();
@@ -81,6 +87,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 			registerCommands(dispatcher);
 			LibraryCommands.register(dispatcher, () -> libraryCommands);
 		});
+		ChatBridge.registerEvents();
 		ClientNet.init(Payloads.ROLE_MIRROR, player -> {
 			if (placements != null) {
 				placements.sendList(player);
@@ -133,6 +140,16 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 			return;
 		}
 		startProjects(server, config);
+		if (config.chat == null) {
+			config.chat = new de.hauke.mirrorforge.shared.server.chat.ChatSettings();
+		}
+		chat = new ChatBridge(server, config.chat, "Mirror", ChatFormatting.AQUA, version(), line -> {
+			LinkServer link = linkServer;
+			if (link != null) {
+				link.sendChat(line);
+			}
+		});
+		chat.start();
 		applier = new ChunkApplier(inbox);
 		applier.setZones(projects, base);
 		applier.setPaused(!config.applyChanges);
@@ -165,6 +182,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		}
 		newServer.setPendingBaseChunks(base::pendingKeys);
 		newServer.setLibraryHandler(MirrorForge::answerSurvival);
+		newServer.setChatHandler(chat::fromLink);
 		base.setRequester(keys -> {
 			if (newServer.requestChunks(keys)) {
 				LOGGER.info("Asked survival for {} chunks of a project zone", keys.size());
@@ -285,8 +303,18 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 			.then(Commands.literal("resume").executes(ctx -> setPaused(ctx, false))));
 	}
 
+	private static String version() {
+		return FabricLoader.getInstance().getModContainer("mirrorforge")
+			.map(c -> c.getMetadata().getVersion().getFriendlyString()).orElse("dev");
+	}
+
 	private static int status(CommandContext<CommandSourceStack> ctx) {
 		CommandSourceStack source = ctx.getSource();
+		if (chat != null) {
+			for (String line : chat.statusLines()) {
+				source.sendSuccess(() -> Component.literal(line).withStyle(ChatFormatting.GRAY), false);
+			}
+		}
 		if (linkServer == null) {
 			source.sendSuccess(() -> Component.literal("MirrorForge: not listening (" + setupProblem + ")").withStyle(ChatFormatting.YELLOW), false);
 		} else {
