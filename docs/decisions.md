@@ -2,6 +2,15 @@
 
 Newest entries first.
 
+## 2026-11-22 (0.4.1, link host by container name)
+
+- **The mirror's internal address changes on restarts** (172.18.0.13 → .17 →
+  .13 on 2026-11-22), so a fixed address broke the link. The mirror's
+  container name (its full server id) resolves on Kinetic's internal network
+  and stays the same; survival now uses it.
+- `host` in `mirrorlink.json` may list several hosts, tried in order; a host
+  that refuses the handshake is skipped too.
+
 ## 2026-11-22 (0.4.0, shared placements on both servers)
 
 - **Zones may overlap.** Protection is per chunk and every zone exports its own
