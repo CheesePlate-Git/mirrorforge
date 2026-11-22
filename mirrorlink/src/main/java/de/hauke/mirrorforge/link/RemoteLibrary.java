@@ -54,7 +54,7 @@ final class RemoteLibrary implements LibraryBackend {
 		LibraryData data = new LibraryData();
 		data.role = Payloads.ROLE_SURVIVAL;
 		data.libraryOnline = false;
-		data.message = "The mirror is not connected right now, so the library is not available. Shared placements still work.";
+		data.message = "The mirror is not connected right now, so the library is not available. Shared placements are still shown, but cannot be changed.";
 		return data;
 	}
 }

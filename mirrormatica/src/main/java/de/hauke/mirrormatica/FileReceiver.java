@@ -63,8 +63,10 @@ final class FileReceiver {
 			} else if ("download".equals(part.kind())) {
 				Path file = AutoPlacer.folder(part.folder()).resolve(Hashing.safeFileName(part.fileName()));
 				write(file, data);
-				Mirrormatica.chat(Component.literal("Downloaded to schematics/MirrorForge/" + file.getParent().getFileName() + "/"
-					+ file.getFileName()).withStyle(ChatFormatting.GREEN));
+				String where = "schematics/MirrorForge/" + file.getParent().getFileName() + "/" + file.getFileName();
+				Mirrormatica.chat(Component.literal(file.getFileName().toString().contains("-delta")
+					? "Saved " + where + ": only what is still missing, for Litematica's material list."
+					: "Downloaded to " + where).withStyle(ChatFormatting.GREEN));
 			} else if ("library".equals(part.kind())) {
 				Path file = AutoPlacer.folder(part.folder()).resolve(Hashing.safeFileName(part.fileName()));
 				write(file, data);

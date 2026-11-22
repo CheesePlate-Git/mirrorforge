@@ -303,10 +303,6 @@ public final class ProjectCommands {
 			if (chunks > maxAreaChunks) {
 				return "!That area covers " + chunks + " chunks; protected areas can have at most " + maxAreaChunks + ".";
 			}
-			List<Project> overlaps = projects.overlapping(dimension, zone, existing);
-			if (!overlaps.isEmpty()) {
-				return "!This overlaps the zone \"" + overlaps.get(0).name + "\".";
-			}
 			result.min = zone.minArray();
 			result.max = zone.maxArray();
 		} else {
@@ -449,10 +445,7 @@ public final class ProjectCommands {
 		if (box.minY() < level.getMinY() || box.maxY() > level.getMaxY()) {
 			return "The zone must stay between Y " + level.getMinY() + " and " + level.getMaxY() + ".";
 		}
-		List<Project> overlaps = projects.overlapping(level.dimension().location().toString(), box, except);
-		if (!overlaps.isEmpty()) {
-			return "This overlaps the zone \"" + overlaps.get(0).name + "\".";
-		}
+		// Zones may overlap: protection is per chunk, and every zone exports its own box.
 		return null;
 	}
 

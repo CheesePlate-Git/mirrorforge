@@ -218,6 +218,13 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 	/** Library requests of players on survival. Runs on the link thread; the library is thread-safe. */
 	private static Messages.LibraryMessage answerSurvival(Messages.LibraryMessage request) {
 		try {
+			if (PlacementService.isRemoteOp(request.op())) {
+				if (placements == null) {
+					return new Messages.LibraryMessage(request.id(), "", LibraryWire.error("The mirror is still starting."), new byte[0]);
+				}
+				PlacementService.Answer a = placements.answerRemote(request.op(), request.json(), request.data());
+				return new Messages.LibraryMessage(request.id(), "", a.json(), a.data());
+			}
 			LibraryWire.Request r = LibraryWire.parseRequest(request.json());
 			return switch (request.op()) {
 				case LibraryWire.OP_DATA -> {
