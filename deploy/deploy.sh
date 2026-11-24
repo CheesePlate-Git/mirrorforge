@@ -33,6 +33,8 @@ SSH_KEY="" PANEL_URL="" API_KEY="" CLIENT_MODS_DIR=""
 source "$CONF"
 
 version="$(sed -n 's/^mod_version=//p' "$ROOT/gradle.properties")"
+# Jars are named <mod>-<mod_version>+<minecraft_version>.jar.
+version="$version+$(sed -n 's/^minecraft_version=//p' "$ROOT/gradle.properties")"
 link_jar="$ROOT/mirrorlink/build/libs/mirrorlink-$version.jar"
 forge_jar="$ROOT/mirrorforge/build/libs/mirrorforge-$version.jar"
 client_jar="$ROOT/mirrormatica/build/libs/mirrormatica-$version.jar"

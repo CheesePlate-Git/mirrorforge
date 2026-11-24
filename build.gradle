@@ -3,7 +3,8 @@ plugins {
 }
 
 subprojects {
-	version = rootProject.mod_version
+	// Jar names carry the Minecraft version, e.g. mirrorlink-0.5.1+1.21.10.jar.
+	version = "${rootProject.mod_version}+${rootProject.minecraft_version}"
 	group = rootProject.maven_group
 
 	// Minecraft 1.21.10 runs on Java 21; compile and test with exactly that JDK.
