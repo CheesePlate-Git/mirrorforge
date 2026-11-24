@@ -18,6 +18,8 @@ public final class LibraryWire {
 	public static final String OP_DATA = "data";
 	public static final String OP_ACTION = "action";
 	public static final String OP_DOWNLOAD = "download";
+	/** {@code action} that deletes a whole project zone on the mirror, like the ✕ button there. */
+	public static final String ACTION_DELETE_ZONE = "delete-zone";
 
 	private LibraryWire() {
 	}

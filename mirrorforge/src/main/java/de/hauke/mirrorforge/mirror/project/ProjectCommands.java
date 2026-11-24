@@ -415,7 +415,8 @@ public final class ProjectCommands {
 		}
 	}
 
-	private String deleteZone(PlayerRef who, String rawName) {
+	/** Deletes a zone and its library entry. Server thread only. */
+	public String deleteZone(PlayerRef who, String rawName) {
 		Project p = projects.get(rawName);
 		if (p == null) {
 			return "!There is no zone called \"" + rawName + "\".";

@@ -75,6 +75,26 @@ public final class LibraryCommands {
 		}));
 	}
 
+	/**
+	 * Survival only: a zone change from the menu. Zones live on the mirror, so only {@code delete}
+	 * is possible here; it is sent over MirrorLink and the mirror deletes the project for everyone.
+	 */
+	public void remoteZoneEdit(ServerPlayer player, Payloads.ZoneEditPayload payload) {
+		if (!"delete".equals(payload.op())) {
+			player.sendSystemMessage(Component.literal("Projects can only be changed on the mirror.").withStyle(ChatFormatting.RED));
+			return;
+		}
+		backend.action(PlayerRef.of(player), LibraryWire.ACTION_DELETE_ZONE, List.of(payload.json())).whenComplete((text, error) -> server.execute(() -> {
+			String result = error != null || text == null ? "!The mirror did not answer. Try again in a moment." : text;
+			boolean failed = result.startsWith("!");
+			player.sendSystemMessage(Component.literal(failed ? result.substring(1) : result)
+				.withStyle(failed ? ChatFormatting.RED : ChatFormatting.GREEN));
+			if (!player.hasDisconnected()) {
+				sendMenu(player, false);
+			}
+		}));
+	}
+
 	/** Show (download and place) or download a project or section from the menu. */
 	private void fileAction(ServerPlayer player, Payloads.LibraryAction action) {
 		Payloads.FileWish wish;

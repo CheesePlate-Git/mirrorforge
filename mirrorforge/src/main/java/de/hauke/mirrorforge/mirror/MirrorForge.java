@@ -67,6 +67,8 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 	private static ProjectCommands projectCommands;
 	private static LibraryCommands libraryCommands;
 	private static ChatBridge chat;
+	/** For work from the link thread that has to run on the server thread. */
+	private static volatile MinecraftServer mirrorServer;
 
 	@Override
 	public void onInitializeServer() {
@@ -197,6 +199,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 
 	/** Zones, their survival base, the library, shared placements and the player commands. */
 	private static void startProjects(MinecraftServer server, MirrorConfig config) {
+		mirrorServer = server;
 		Path root = server.getWorldPath(LevelResource.ROOT).resolve("mirrorforge");
 		projects = new ProjectStore(root.resolve("projects.json"));
 		projects.load();
@@ -252,7 +255,8 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 					yield new Messages.LibraryMessage(request.id(), "", data.toJson(), new byte[0]);
 				}
 				case LibraryWire.OP_ACTION -> {
-					String text = library.actionNow(r.who(), r.action(), r.args());
+					String text = LibraryWire.ACTION_DELETE_ZONE.equals(r.action()) ? deleteZoneForSurvival(r)
+						: library.actionNow(r.who(), r.action(), r.args());
 					String json = text.startsWith("!") ? LibraryWire.error(text.substring(1)) : LibraryWire.message(text);
 					yield new Messages.LibraryMessage(request.id(), "", json, new byte[0]);
 				}
@@ -265,6 +269,31 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		} catch (RuntimeException e) {
 			LOGGER.warn("Bad library request from survival: {}", e.getMessage());
 			return new Messages.LibraryMessage(request.id(), "", LibraryWire.error("The mirror could not answer."), new byte[0]);
+		}
+	}
+
+	/**
+	 * Deletes a project for a player on survival. Zones are read by the sync on the server thread,
+	 * so the change runs there too; the link thread waits for it.
+	 */
+	private static String deleteZoneForSurvival(LibraryWire.Request r) {
+		MinecraftServer server = mirrorServer;
+		if (server == null || projectCommands == null) {
+			return "!The mirror is still starting.";
+		}
+		if (r.args().isEmpty()) {
+			return "!Missing project name.";
+		}
+		try {
+			return server.submit(() -> projectCommands.deleteZone(r.who(), r.args().get(0))).get(10, TimeUnit.SECONDS);
+		} catch (java.util.concurrent.TimeoutException e) {
+			return "!The mirror is busy. Check the library again in a moment.";
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			return "!The mirror could not delete it.";
+		} catch (java.util.concurrent.ExecutionException e) {
+			LOGGER.error("Deleting {} for survival failed", r.args().get(0), e.getCause());
+			return "!The mirror could not delete it.";
 		}
 	}
 

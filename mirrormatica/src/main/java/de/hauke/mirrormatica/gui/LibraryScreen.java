@@ -279,10 +279,13 @@ public final class LibraryScreen extends Screen {
 		List<Action> list = new ArrayList<>();
 		String section = row.isProject() ? "" : row.section;
 		String key = e.name + "/" + section;
-		if (row.isProject() && onMirror() && e.zone != null) {
+		if (row.isProject() && (onMirror() ? e.zone != null : e.item != null)) {
 			boolean armed = armedDelete.equals(key);
-			list.add(new Action(armed ? "Delete?" : "✕", RED, armed ? "Click again to delete it for everyone" : "Delete this project", () -> {
+			list.add(new Action(armed ? "Delete?" : "✕", RED, armed ? "Click again to delete it for everyone, on both servers" : "Delete this project", () -> {
 				if (armed) {
+					if (!onMirror()) {
+						hide(e.name, "");
+					}
 					ZoneSelections.delete(e.name);
 					armedDelete = "";
 				} else {
