@@ -1,6 +1,6 @@
 # Project library – what every button does
 
-As of 2026-11-21 · MirrorForge 0.4.0 · needs the Mirrormatica client mod
+As of 2026-11-24 · MirrorForge 0.5.1 · needs the Mirrormatica client mod
 (with Litematica) on your client.
 
 The library is one screen. It is the same on both servers: on the creative
@@ -92,6 +92,7 @@ here.
 
 | Button | What happens |
 |---|---|
+| **✕** | Asks "Delete?"; a second click deletes the project for everyone, the same as on creative. Its placement is hidden right away. Only works while the mirror is connected. |
 | **↓** | Downloads the complete schematic and the delta (same files as on creative); only saved, not placed. |
 | **Show** | Places the complete schematic in Litematica at its exact spot. Blocks that are already right show nothing, missing ones are blue, wrong ones red, ones to remove purple. The delta is saved next to it, not placed. The sections are sub-regions; step through them in Litematica. |
 | **Hide** | Removes the placements of that project from Litematica again. Only changes what you see. |

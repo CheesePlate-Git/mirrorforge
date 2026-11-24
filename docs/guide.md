@@ -1,6 +1,14 @@
-# MirrorForge 0.5.0 – Update and usage
+# MirrorForge 0.5.1 – Update and usage
 
-As of 2026-11-22 · Minecraft 1.21.10 · Fabric
+As of 2026-11-24 · Minecraft 1.21.10 · Fabric
+
+## What 0.5.1 adds
+
+- **Deleting projects on survival:** the library on survival now has the
+  **✕** button too. It deletes the project for everyone, the same as on the
+  mirror. The mirror has to be connected.
+- Update all three mods. With the old Mirrormatica the button doesn't show;
+  with an old MirrorLink the client says the server is too old.
 
 ## What 0.5.0 adds
 

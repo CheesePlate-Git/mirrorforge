@@ -2,6 +2,15 @@
 
 Newest entries first.
 
+## 2026-11-24 (0.5.1, deleting projects from survival)
+
+- **Survival forwards the delete to the mirror** as a library action over
+  MirrorLink, because zones only exist there. The mirror runs it on its
+  server thread, where the sync reads the zones, and the link thread waits
+  for the answer for at most 10 seconds.
+- **Only delete is forwarded.** Creating and changing zones needs the build
+  in the world, so it stays on the mirror.
+
 ## 2026-11-22 (0.5.0, shared chat and Discord)
 
 - **Chat goes over MirrorLink** as a new frame type. Older versions ignore

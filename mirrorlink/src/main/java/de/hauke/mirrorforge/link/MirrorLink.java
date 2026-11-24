@@ -91,6 +91,12 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 				placements.sendList(player);
 			}
 		});
+		// The ✕ button of the library: deleting a project from survival (needs the payload types from ClientNet.init).
+		net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.registerGlobalReceiver(Payloads.ZoneEditPayload.TYPE, (payload, context) -> {
+			if (libraryCommands != null) {
+				libraryCommands.remoteZoneEdit(context.player(), payload);
+			}
+		});
 	}
 
 	private static void onStarting(MinecraftServer server) {
