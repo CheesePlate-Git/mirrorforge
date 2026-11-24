@@ -32,8 +32,8 @@ public final class MenuButtons {
 		shared = gui.addButton(new ButtonGeneric(-1000, TOP + STEP, width, 20, "Shared placements",
 			"Placements everyone on this server sees"), (b, mouseButton) -> {
 				SharedPlacementsScreen screen = new SharedPlacementsScreen();
-				screen.parent = Minecraft.getInstance().screen;
-				Minecraft.getInstance().setScreen(screen);
+				screen.parent = Minecraft.getInstance().gui.screen();
+				Minecraft.getInstance().gui.setScreen(screen);
 			});
 		pendingGui = gui;
 	}

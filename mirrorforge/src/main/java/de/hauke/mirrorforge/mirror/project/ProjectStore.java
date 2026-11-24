@@ -102,7 +102,7 @@ public final class ProjectStore {
 	/** True if any zone touches this chunk: the sync must not write it into the world. */
 	public boolean isProtected(String dimension, int chunkX, int chunkZ) {
 		Set<Long> set = protectedChunks.get(dimension);
-		return set != null && set.contains(ChunkPos.asLong(chunkX, chunkZ));
+		return set != null && set.contains(ChunkPos.pack(chunkX, chunkZ));
 	}
 
 	public Set<Long> protectedChunks(String dimension) {
@@ -115,7 +115,7 @@ public final class ProjectStore {
 		for (Project p : projects) {
 			Set<Long> set = index.computeIfAbsent(p.dimension, d -> new HashSet<>());
 			for (ChunkPos pos : p.box().chunks()) {
-				set.add(pos.toLong());
+				set.add(pos.pack());
 			}
 		}
 		protectedChunks = index;

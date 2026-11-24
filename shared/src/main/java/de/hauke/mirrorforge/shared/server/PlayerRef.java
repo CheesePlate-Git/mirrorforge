@@ -1,5 +1,6 @@
 package de.hauke.mirrorforge.shared.server;
 
+import de.hauke.mirrorforge.shared.compat.McCompat;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -9,7 +10,7 @@ public record PlayerRef(String uuid, String name, boolean admin) {
 
 	public static PlayerRef of(ServerPlayer player) {
 		return new PlayerRef(player.getUUID().toString(), player.getName().getString(),
-			player.createCommandSourceStack().hasPermission(ADMIN_LEVEL));
+			McCompat.hasLevel(player.createCommandSourceStack(), ADMIN_LEVEL));
 	}
 
 	/** The console and command blocks act as an admin without a player. */
@@ -18,6 +19,6 @@ public record PlayerRef(String uuid, String name, boolean admin) {
 		if (player != null) {
 			return of(player);
 		}
-		return new PlayerRef("", source.getTextName(), source.hasPermission(ADMIN_LEVEL));
+		return new PlayerRef("", source.getTextName(), McCompat.hasLevel(source, ADMIN_LEVEL));
 	}
 }

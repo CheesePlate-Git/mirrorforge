@@ -18,12 +18,12 @@
 		"mirrormatica.mixins.json"
 	],
 	"depends": {
-		"fabricloader": ">=0.17.0",
-		"minecraft": "~1.21.10",
-		"java": ">=21",
+		"fabricloader": ">=0.19.5",
+		"minecraft": "~26.3",
+		"java": ">=25",
 		"fabric-api": "*",
-		"malilib": ">=0.26.7- <0.27.0-",
-		"litematica": ">=0.24.0- <0.25.0-"
+		"malilib": ">=0.30.0- <0.31.0-",
+		"litematica": ">=0.29.0- <0.30.0-"
 	},
 	"breaks": {
 		"mirrorlink": "*",

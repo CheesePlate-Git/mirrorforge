@@ -220,6 +220,6 @@ public final class AutoPlacer {
 
 	static String currentDimension() {
 		Minecraft mc = Minecraft.getInstance();
-		return mc.level == null ? "" : mc.level.dimension().location().toString();
+		return mc.level == null ? "" : mc.level.dimension().identifier().toString();
 	}
 }

@@ -31,7 +31,7 @@ public final class ChangeTracker {
 		if (kind == null) {
 			return; // e.g. "poi": rebuilt by the game, not mirrored
 		}
-		Target target = new Target(info.dimension().location().toString(), kind);
+		Target target = new Target(info.dimension().identifier().toString(), kind);
 		TARGET_BY_WORKER.put(worker, target);
 		IOWorker previous = WORKER_BY_TARGET.put(target, worker);
 		if (previous != null && previous != worker) {
@@ -45,7 +45,7 @@ public final class ChangeTracker {
 		if (target == null || current == null) {
 			return;
 		}
-		current.add(new ChunkKey(target.dimension(), target.kind(), pos.x, pos.z));
+		current.add(new ChunkKey(target.dimension(), target.kind(), pos.x(), pos.z()));
 	}
 
 	/** The IOWorker to read a record from, or {@code null} if that dimension is not loaded. */

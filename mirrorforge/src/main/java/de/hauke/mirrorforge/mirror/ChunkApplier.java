@@ -18,7 +18,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkMap;
 import net.minecraft.server.level.ServerLevel;
@@ -175,7 +175,7 @@ public final class ChunkApplier {
 	 *     finished survival chunk)
 	 */
 	private boolean applyLoaded(ServerLevel level, ChunkKey key, ChunkPos pos) throws IOException {
-		if (((ChunkMapAccessor) level.getChunkSource().chunkMap).mirrorforge$pendingUnloads().containsKey(pos.toLong())) {
+		if (((ChunkMapAccessor) level.getChunkSource().chunkMap).mirrorforge$pendingUnloads().containsKey(pos.pack())) {
 			return false;
 		}
 		Inbox.Entry entry = inbox.read(key);
@@ -185,12 +185,12 @@ public final class ChunkApplier {
 		CompoundTag tag = entry.data() == null ? null
 			: NbtIo.readCompressed(new ByteArrayInputStream(entry.data()), NbtAccounter.unlimitedHeap());
 		if (key.kind() == ChunkKey.Kind.ENTITIES) {
-			if (!level.areEntitiesLoaded(pos.toLong())) {
+			if (!level.areEntitiesLoaded(pos.pack())) {
 				return false;
 			}
 			replaceEntities(level, pos, tag);
 		} else {
-			LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+			LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
 			if (chunk == null || tag == null || !tag.getStringOr("Status", "").endsWith("full")) {
 				return false;
 			}
@@ -289,9 +289,9 @@ public final class ChunkApplier {
 			EntityStorageAccessor accessor = (EntityStorageAccessor) storage;
 			write = accessor.mirrorforge$simpleRegionStorage().write(pos, tag);
 			if (tag == null) {
-				accessor.mirrorforge$emptyChunks().add(pos.toLong());
+				accessor.mirrorforge$emptyChunks().add(pos.pack());
 			} else {
-				accessor.mirrorforge$emptyChunks().remove(pos.toLong());
+				accessor.mirrorforge$emptyChunks().remove(pos.pack());
 			}
 		}
 
@@ -309,7 +309,7 @@ public final class ChunkApplier {
 	}
 
 	private static boolean isLoaded(ServerLevel level, ChunkKey.Kind kind, ChunkPos pos) {
-		long packed = pos.toLong();
+		long packed = pos.pack();
 		ChunkMap chunkMap = level.getChunkSource().chunkMap;
 		if (chunkMap.getUpdatingChunkIfPresent(packed) != null
 			|| ((ChunkMapAccessor) chunkMap).mirrorforge$pendingUnloads().containsKey(packed)) {
@@ -329,7 +329,7 @@ public final class ChunkApplier {
 	}
 
 	private static ServerLevel levelFor(MinecraftServer server, String dimension) {
-		ResourceLocation id = ResourceLocation.tryParse(dimension);
+		Identifier id = Identifier.tryParse(dimension);
 		if (id == null) {
 			return null;
 		}

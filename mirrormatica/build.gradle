@@ -15,9 +15,9 @@ repositories {
 }
 
 dependencies {
-	// Litematica 0.24.9 and MaLiLib 0.26.8 for Minecraft 1.21.10 (Modrinth version ids)
-	modImplementation "maven.modrinth:malilib:${rootProject.malilib_version}"
-	modImplementation "maven.modrinth:litematica:${rootProject.litematica_version}"
+	// Litematica 0.29.1 and MaLiLib 0.30.2 for Minecraft 26.3 (Modrinth version ids)
+	implementation "maven.modrinth:malilib:${rootProject.malilib_version}"
+	implementation "maven.modrinth:litematica:${rootProject.litematica_version}"
 }
 
 // A second dev client (own folder, own name) for multiplayer tests: ./gradlew :mirrormatica:runClient2

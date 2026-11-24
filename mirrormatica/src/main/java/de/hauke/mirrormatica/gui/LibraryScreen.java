@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
@@ -434,14 +434,14 @@ public final class LibraryScreen extends Screen {
 	// ------------------------------------------------------------------ rendering
 
 	@Override
-	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		super.render(g, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		super.extractRenderState(g, mouseX, mouseY, partialTick);
 		LibraryData data = Mirrormatica.library();
-		g.drawString(font, "Project library", 12, 13, GOLD);
+		g.text(font, "Project library", 12, 13, GOLD);
 		String server = onMirror() ? "Creative" : "Survival";
-		g.drawString(font, server, 12 + font.width("Project library") + 8, 13, DARK);
+		g.text(font, server, 12 + font.width("Project library") + 8, 13, DARK);
 		if (status != null) {
-			g.drawString(font, font.plainSubstrByWidth(status.getString(), width - 24), 12, 30,
+			g.text(font, font.plainSubstrByWidth(status.getString(), width - 24), 12, 30,
 				status.getStyle().getColor() != null ? 0xFF000000 | status.getStyle().getColor().getValue() : WHITE);
 		}
 
@@ -480,12 +480,12 @@ public final class LibraryScreen extends Screen {
 					info = preview.error();
 				}
 			}
-			g.drawString(font, font.plainSubstrByWidth(info, width - 300), 12, by - 4,
+			g.text(font, font.plainSubstrByWidth(info, width - 300), 12, by - 4,
 				preview != null && preview.edit() != null && (newArea || preview.error() == null) ? GRAY : RED);
 		}
 	}
 
-	private void drawRow(GuiGraphics g, Row row, int left, int right, int y, int mouseX, int mouseY, int bottom) {
+	private void drawRow(GuiGraphicsExtractor g, Row row, int left, int right, int y, int mouseX, int mouseY, int bottom) {
 		Entry e = row.entry;
 		boolean hover = mouseX >= left && mouseX < right && mouseY >= y && mouseY < y + ROW && mouseY >= TOP && mouseY < bottom;
 		if (hover) {
@@ -497,7 +497,7 @@ public final class LibraryScreen extends Screen {
 			bx -= w;
 			boolean over = mouseX >= bx && mouseX < bx + w && mouseY >= y + 2 && mouseY < y + ROW - 2;
 			g.fill(bx, y + 2, bx + w, y + ROW - 2, over ? 0x80FFFFFF : 0x40FFFFFF);
-			g.drawString(font, a.label, bx + (w - font.width(a.label)) / 2, y + 6, a.color);
+			g.text(font, a.label, bx + (w - font.width(a.label)) / 2, y + 6, a.color);
 			hits.add(new Hit(bx, Math.max(y + 2, TOP), bx + w, Math.min(y + ROW - 2, bottom), a.run));
 			if (over && a.tooltip != null) {
 				g.setTooltipForNextFrame(font, Component.literal(a.tooltip), mouseX, mouseY);
@@ -507,22 +507,22 @@ public final class LibraryScreen extends Screen {
 		int x = left + 6;
 		if (row.isProject()) {
 			if (e.area()) {
-				g.drawString(font, "■", x, y + 6, GREEN);
+				g.text(font, "■", x, y + 6, GREEN);
 				x += 12;
 			}
-			g.drawString(font, e.name, x, y + 6, AQUA);
+			g.text(font, e.name, x, y + 6, AQUA);
 			x += font.width(e.name) + 8;
 		} else {
 			x += 24;
-			g.drawString(font, row.section, x, y + 6, WHITE);
+			g.text(font, row.section, x, y + 6, WHITE);
 			x += font.width(row.section) + 8;
 		}
-		g.drawString(font, font.plainSubstrByWidth(meta(row), Math.max(0, bx - x - 6)), x, y + 6, GRAY);
+		g.text(font, font.plainSubstrByWidth(meta(row), Math.max(0, bx - x - 6)), x, y + 6, GRAY);
 	}
 
-	private int drawWrapped(GuiGraphics g, String text, int x, int y, int width, int color) {
+	private int drawWrapped(GuiGraphicsExtractor g, String text, int x, int y, int width, int color) {
 		for (FormattedCharSequence line : font.split(Component.literal(text), Math.max(20, width))) {
-			g.drawString(font, line, x, y, color);
+			g.text(font, line, x, y, color);
 			y += 10;
 		}
 		return y + 2;

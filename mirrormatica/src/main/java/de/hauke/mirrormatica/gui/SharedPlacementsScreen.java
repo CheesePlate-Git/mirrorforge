@@ -6,7 +6,7 @@ import de.hauke.mirrormatica.SharedSync;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -32,14 +32,14 @@ public final class SharedPlacementsScreen extends Screen {
 
 	@Override
 	public void onClose() {
-		Minecraft.getInstance().setScreen(parent);
+		Minecraft.getInstance().gui.setScreen(parent);
 	}
 
 	@Override
-	public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
-		super.render(g, mouseX, mouseY, partialTick);
-		g.drawString(font, "Shared placements", 12, 13, 0xFFFFAA00);
-		g.drawString(font, "Share more with the Share button in Litematica's placement list.", 12 + font.width("Shared placements") + 10, 13, 0xFF777777);
+	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
+		super.extractRenderState(g, mouseX, mouseY, partialTick);
+		g.text(font, "Shared placements", 12, 13, 0xFFFFAA00);
+		g.text(font, "Share more with the Share button in Litematica's placement list.", 12 + font.width("Shared placements") + 10, 13, 0xFF777777);
 		int left = 10;
 		int right = width - 10;
 		int bottom = height - 10;
@@ -47,11 +47,11 @@ public final class SharedPlacementsScreen extends Screen {
 		hits.clear();
 		List<SharedPlacement> list = SharedSync.list();
 		if (Mirrormatica.role() == null) {
-			g.drawString(font, "This server has no MirrorForge.", left + 6, TOP + 6, 0xFFAAAAAA);
+			g.text(font, "This server has no MirrorForge.", left + 6, TOP + 6, 0xFFAAAAAA);
 			return;
 		}
 		if (list.isEmpty()) {
-			g.drawString(font, "Nothing shared yet.", left + 6, TOP + 6, 0xFFAAAAAA);
+			g.text(font, "Nothing shared yet.", left + 6, TOP + 6, 0xFFAAAAAA);
 		}
 		Minecraft mc = Minecraft.getInstance();
 		int y = TOP + 2;
@@ -77,24 +77,24 @@ public final class SharedPlacementsScreen extends Screen {
 				() -> SharedSync.download(p.id));
 			bx = button(g, shown ? "Hide" : "Show", 0xFF55FFFF, bx, y, mouseX, mouseY, "Only changes what you see", () -> SharedSync.toggle(p.id));
 			String where = p.dimension.replace("minecraft:", "");
-			if (mc.player != null && mc.level != null && mc.level.dimension().location().toString().equals(p.dimension)) {
+			if (mc.player != null && mc.level != null && mc.level.dimension().identifier().toString().equals(p.dimension)) {
 				double dx = mc.player.getX() - p.origin[0];
 				double dz = mc.player.getZ() - p.origin[2];
 				where = (int) Math.sqrt(dx * dx + dz * dz) + " m away";
 			}
-			g.drawString(font, p.name, left + 8, y + 6, shown ? 0xFF55FFFF : 0xFF777777);
-			g.drawString(font, font.plainSubstrByWidth(where, Math.max(0, bx - left - 20 - font.width(p.name))),
+			g.text(font, p.name, left + 8, y + 6, shown ? 0xFF55FFFF : 0xFF777777);
+			g.text(font, font.plainSubstrByWidth(where, Math.max(0, bx - left - 20 - font.width(p.name))),
 				left + 16 + font.width(p.name), y + 6, 0xFFAAAAAA);
 			y += ROW;
 		}
 	}
 
-	private int button(GuiGraphics g, String label, int color, int right, int y, int mouseX, int mouseY, String tooltip, Runnable run) {
+	private int button(GuiGraphicsExtractor g, String label, int color, int right, int y, int mouseX, int mouseY, String tooltip, Runnable run) {
 		int w = Math.max(18, font.width(label) + 8);
 		int x = right - w;
 		boolean over = mouseX >= x && mouseX < right && mouseY >= y + 2 && mouseY < y + ROW - 2;
 		g.fill(x, y + 2, right, y + ROW - 2, over ? 0x80FFFFFF : 0x40FFFFFF);
-		g.drawString(font, label, x + (w - font.width(label)) / 2, y + 6, color);
+		g.text(font, label, x + (w - font.width(label)) / 2, y + 6, color);
 		if (over && tooltip != null) {
 			g.setTooltipForNextFrame(font, Component.literal(tooltip), mouseX, mouseY);
 		}

@@ -1,12 +1,14 @@
 package de.hauke.mirrorforge.shared.server.chat;
 
 import de.hauke.mirrorforge.core.Messages;
+import de.hauke.mirrorforge.shared.compat.McCompat;
 import java.util.List;
 import java.util.function.Consumer;
 import net.fabricmc.fabric.api.message.v1.ServerMessageEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
@@ -26,7 +28,7 @@ public final class ChatBridge {
 	private final MinecraftServer server;
 	private final ChatSettings settings;
 	private final String serverName;
-	private final ChatFormatting color;
+	private final TextColor color;
 	private final Consumer<Messages.ChatLine> peer;
 	private final DiscordBridge discord;
 
@@ -34,13 +36,13 @@ public final class ChatBridge {
 	 * @param defaultName "Survival" or "Mirror", used when the config names none
 	 * @param peer        sends a line to the other server; drops it when not connected
 	 */
-	public ChatBridge(MinecraftServer server, ChatSettings settings, String defaultName, ChatFormatting defaultColor,
+	public ChatBridge(MinecraftServer server, ChatSettings settings, String defaultName, TextColor defaultColor,
 		String version, Consumer<Messages.ChatLine> peer) {
 		this.server = server;
 		this.settings = settings;
 		this.serverName = settings.serverName == null || settings.serverName.isBlank() ? defaultName : settings.serverName.trim();
-		ChatFormatting configured = settings.tagColor == null ? null : ChatFormatting.getByName(settings.tagColor.trim());
-		this.color = configured != null && configured.isColor() ? configured : defaultColor;
+		TextColor configured = McCompat.namedColor(settings.tagColor);
+		this.color = configured != null ? configured : defaultColor;
 		this.peer = peer;
 		ChatSettings.Discord d = settings.discord != null ? settings.discord : new ChatSettings.Discord();
 		this.discord = d.canSend() ? new DiscordBridge(d, version, this::fromDiscord) : null;
@@ -113,7 +115,7 @@ public final class ChatBridge {
 	private void local(byte kind, ServerPlayer player, String text) {
 		String name = player != null ? player.getName().getString() : "";
 		String uuid = player != null ? player.getUUID().toString() : "";
-		Messages.ChatLine line = new Messages.ChatLine(kind, serverName, color.getName(), name, uuid, text);
+		Messages.ChatLine line = new Messages.ChatLine(kind, serverName, color.serialize(), name, uuid, text);
 		if (settings.sync) {
 			peer.accept(line);
 		}
@@ -139,7 +141,7 @@ public final class ChatBridge {
 	}
 
 	private void fromDiscord(String author, String text) {
-		Messages.ChatLine line = new Messages.ChatLine(Messages.ChatLine.DISCORD, "Discord", ChatFormatting.BLUE.getName(), author, "", text);
+		Messages.ChatLine line = new Messages.ChatLine(Messages.ChatLine.DISCORD, "Discord", TextColor.BLUE.serialize(), author, "", text);
 		server.execute(() -> {
 			show(line);
 			if (settings.sync) {
@@ -149,8 +151,8 @@ public final class ChatBridge {
 	}
 
 	private void show(Messages.ChatLine line) {
-		ChatFormatting lineColor = ChatFormatting.getByName(line.color());
-		MutableComponent tag = tag(line.server(), lineColor != null && lineColor.isColor() ? lineColor : ChatFormatting.GRAY);
+		TextColor lineColor = McCompat.namedColor(line.color());
+		MutableComponent tag = tag(line.server(), lineColor != null ? lineColor : TextColor.GRAY);
 		MutableComponent shown = line.kind() == Messages.ChatLine.EVENT
 			? Component.empty().append(tag).append(Component.literal(line.text()).withStyle(ChatFormatting.YELLOW))
 			: Component.literal("<").append(tag).append(line.name()).append("> ").append(line.text());
@@ -176,8 +178,8 @@ public final class ChatBridge {
 			"**" + escape(prefix + " " + line.name()) + ":** " + text));
 	}
 
-	private static MutableComponent tag(String server, ChatFormatting color) {
-		return Component.literal("[" + server + "] ").withStyle(color);
+	private static MutableComponent tag(String server, TextColor color) {
+		return Component.literal("[" + server + "] ").withColor(color);
 	}
 
 	private static String stripFormatting(String text) {

@@ -1,5 +1,5 @@
 plugins {
-	id 'net.fabricmc.fabric-loom-remap' version "${loom_version}" apply false
+	id 'net.fabricmc.fabric-loom' version "${loom_version}" apply false
 }
 
 subprojects {
@@ -7,17 +7,17 @@ subprojects {
 	version = "${rootProject.mod_version}+${rootProject.minecraft_version}"
 	group = rootProject.maven_group
 
-	// Minecraft 1.21.10 runs on Java 21; compile and test with exactly that JDK.
+	// Minecraft 26.3 runs on Java 25; compile and test with exactly that JDK.
 	plugins.withId('java') {
 		java {
 			toolchain {
-				languageVersion = JavaLanguageVersion.of(21)
+				languageVersion = JavaLanguageVersion.of(25)
 			}
 		}
 	}
 
 	tasks.withType(JavaCompile).configureEach {
-		it.options.release = 21
+		it.options.release = 25
 		it.options.encoding = 'UTF-8'
 	}
 }

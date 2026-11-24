@@ -15,7 +15,7 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,7 +39,7 @@ public final class Mirrormatica implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.FilePart.TYPE, (payload, context) -> FileReceiver.accept(payload));
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.LibraryPayload.TYPE, (payload, context) -> onLibrary(payload));
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
-			if (!overlay && Minecraft.getInstance().screen instanceof LibraryScreen screen) {
+			if (!overlay && Minecraft.getInstance().gui.screen() instanceof LibraryScreen screen) {
 				screen.status(message);
 			}
 		});
@@ -77,14 +77,14 @@ public final class Mirrormatica implements ClientModInitializer {
 		LOGGER.info("Library data: {} items, {} projects (open menu: {})", library.items.size(), library.projects.size(), payload.open());
 		Minecraft mc = Minecraft.getInstance();
 		if (payload.open()) {
-			mc.setScreen(new LibraryScreen());
+			mc.gui.setScreen(new LibraryScreen());
 		} else {
 			refreshScreen();
 		}
 	}
 
 	static void refreshScreen() {
-		if (Minecraft.getInstance().screen instanceof LibraryScreen screen) {
+		if (Minecraft.getInstance().gui.screen() instanceof LibraryScreen screen) {
 			screen.refresh();
 		}
 	}
@@ -122,9 +122,9 @@ public final class Mirrormatica implements ClientModInitializer {
 	public static void chat(Component message) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.player != null) {
-			mc.player.displayClientMessage(Component.literal("[Mirrormatica] ").withStyle(ChatFormatting.DARK_AQUA).append(message), false);
+			mc.player.sendSystemMessage(Component.literal("[Mirrormatica] ").withStyle(ChatFormatting.DARK_AQUA).append(message));
 		}
-		if (mc.screen instanceof de.hauke.mirrormatica.gui.LibraryScreen screen) {
+		if (mc.gui.screen() instanceof de.hauke.mirrormatica.gui.LibraryScreen screen) {
 			// Chat is hidden behind the menu.
 			screen.status(message);
 		}

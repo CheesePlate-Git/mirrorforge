@@ -145,7 +145,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		if (config.chat == null) {
 			config.chat = new de.hauke.mirrorforge.shared.server.chat.ChatSettings();
 		}
-		chat = new ChatBridge(server, config.chat, "Mirror", ChatFormatting.AQUA, version(), line -> {
+		chat = new ChatBridge(server, config.chat, "Mirror", net.minecraft.network.chat.TextColor.AQUA, version(), line -> {
 			LinkServer link = linkServer;
 			if (link != null) {
 				link.sendChat(line);
@@ -326,7 +326,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 
 	private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("mirror")
-			.requires(source -> source.hasPermission(3))
+			.requires(source -> de.hauke.mirrorforge.shared.compat.McCompat.hasLevel(source, 3))
 			.then(Commands.literal("status").executes(MirrorForge::status))
 			.then(Commands.literal("pause").executes(ctx -> setPaused(ctx, true)))
 			.then(Commands.literal("resume").executes(ctx -> setPaused(ctx, false))));

@@ -83,8 +83,8 @@ public final class BaseStore {
 		List<ChunkKey> missing = new ArrayList<>();
 		synchronized (this) {
 			for (ChunkPos pos : box.chunks()) {
-				ChunkKey key = new ChunkKey(dimension, ChunkKey.Kind.CHUNK, pos.x, pos.z);
-				if (!has(dimension, pos.x, pos.z) && pending.add(key)) {
+				ChunkKey key = new ChunkKey(dimension, ChunkKey.Kind.CHUNK, pos.x(), pos.z());
+				if (!has(dimension, pos.x(), pos.z()) && pending.add(key)) {
 					missing.add(key);
 				}
 			}
@@ -107,7 +107,7 @@ public final class BaseStore {
 	public synchronized int missingCount(String dimension, Project.Box box) {
 		int count = 0;
 		for (ChunkPos pos : box.chunks()) {
-			if (!has(dimension, pos.x, pos.z)) {
+			if (!has(dimension, pos.x(), pos.z())) {
 				count++;
 			}
 		}
@@ -146,7 +146,7 @@ public final class BaseStore {
 					continue;
 				}
 				try {
-					long pos = ChunkPos.asLong(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
+					long pos = ChunkPos.pack(Integer.parseInt(parts[0]), Integer.parseInt(parts[1]));
 					if (!keep.contains(pos)) {
 						Files.deleteIfExists(f);
 					}
@@ -157,7 +157,7 @@ public final class BaseStore {
 		} catch (IOException e) {
 			LOGGER.warn("Could not clean up {}", dimDir, e);
 		}
-		pending.removeIf(k -> k.dimension().equals(dimension) && !keep.contains(ChunkPos.asLong(k.x(), k.z())));
+		pending.removeIf(k -> k.dimension().equals(dimension) && !keep.contains(ChunkPos.pack(k.x(), k.z())));
 		savePending();
 	}
 

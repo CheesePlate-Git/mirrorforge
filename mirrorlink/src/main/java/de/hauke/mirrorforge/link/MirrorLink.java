@@ -125,7 +125,7 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 			return;
 		}
 		// Chat works without the link too (Discord only).
-		chat = new ChatBridge(server, config.chat, "Survival", ChatFormatting.GREEN, version(), line -> {
+		chat = new ChatBridge(server, config.chat, "Survival", net.minecraft.network.chat.TextColor.GREEN, version(), line -> {
 			LinkClient c = client;
 			if (c != null) {
 				c.sendChat(line);
@@ -180,7 +180,7 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 
 	private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("mirror")
-			.requires(source -> source.hasPermission(3))
+			.requires(source -> de.hauke.mirrorforge.shared.compat.McCompat.hasLevel(source, 3))
 			.then(Commands.literal("status").executes(MirrorLink::status))
 			.then(Commands.literal("sync").executes(MirrorLink::sync))
 			.then(Commands.literal("pause").executes(ctx -> setPaused(ctx, true)))

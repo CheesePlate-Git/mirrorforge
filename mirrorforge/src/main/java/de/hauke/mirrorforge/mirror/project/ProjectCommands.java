@@ -262,7 +262,7 @@ public final class ProjectCommands {
 			return "!Zone names use a-z, 0-9, - and _ (max 32), e.g. iron-farm.";
 		}
 		boolean area = ZoneEdit.KIND_AREA.equals(edit.kind);
-		String dimension = level.dimension().location().toString();
+		String dimension = level.dimension().identifier().toString();
 		Project existing = projects.get(name);
 		if (existing != null) {
 			if (createOnly) {
@@ -390,7 +390,7 @@ public final class ProjectCommands {
 			return "Saved \"" + p.name + "\".";
 		}
 		ServerLevel level = player.level().getServer().getLevel(net.minecraft.resources.ResourceKey.create(
-			net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(p.dimension)));
+			net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.Identifier.parse(p.dimension)));
 		if (level == null) {
 			return "!The dimension " + p.dimension + " does not exist here.";
 		}
@@ -522,7 +522,7 @@ public final class ProjectCommands {
 			}
 		}
 		ServerLevel level = source.getServer().getLevel(net.minecraft.resources.ResourceKey.create(
-			net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(p.dimension)));
+			net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.Identifier.parse(p.dimension)));
 		if (level == null) {
 			return fail(source, "The dimension " + p.dimension + " does not exist here.");
 		}

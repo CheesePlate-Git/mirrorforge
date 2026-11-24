@@ -11,7 +11,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 
 /**
  * Network payloads between the server mods (MirrorLink, MirrorForge) and the client mod
@@ -43,21 +43,21 @@ public final class Payloads {
 			return;
 		}
 		registered = true;
-		PayloadTypeRegistry.playS2C().register(ServerHello.TYPE, ServerHello.CODEC);
-		PayloadTypeRegistry.playC2S().register(ClientHello.TYPE, ClientHello.CODEC);
-		PayloadTypeRegistry.playS2C().register(PlacementList.TYPE, PlacementList.CODEC);
-		PayloadTypeRegistry.playC2S().register(PlacementOp.TYPE, PlacementOp.CODEC);
-		PayloadTypeRegistry.playC2S().register(UploadPart.TYPE, UploadPart.CODEC);
-		PayloadTypeRegistry.playC2S().register(FileRequest.TYPE, FileRequest.CODEC);
-		PayloadTypeRegistry.playS2C().register(FilePart.TYPE, FilePart.CODEC);
-		PayloadTypeRegistry.playS2C().register(LibraryPayload.TYPE, LibraryPayload.CODEC);
-		PayloadTypeRegistry.playC2S().register(LibraryRequest.TYPE, LibraryRequest.CODEC);
-		PayloadTypeRegistry.playC2S().register(ZoneEditPayload.TYPE, ZoneEditPayload.CODEC);
-		PayloadTypeRegistry.playC2S().register(LibraryAction.TYPE, LibraryAction.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(ServerHello.TYPE, ServerHello.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(ClientHello.TYPE, ClientHello.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(PlacementList.TYPE, PlacementList.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(PlacementOp.TYPE, PlacementOp.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(UploadPart.TYPE, UploadPart.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(FileRequest.TYPE, FileRequest.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(FilePart.TYPE, FilePart.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(LibraryPayload.TYPE, LibraryPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(LibraryRequest.TYPE, LibraryRequest.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(ZoneEditPayload.TYPE, ZoneEditPayload.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(LibraryAction.TYPE, LibraryAction.CODEC);
 	}
 
 	private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> typeOf(String path) {
-		return new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(NAMESPACE, path));
+		return new CustomPacketPayload.Type<>(Identifier.fromNamespaceAndPath(NAMESPACE, path));
 	}
 
 	// ------------------------------------------------------------------ payloads

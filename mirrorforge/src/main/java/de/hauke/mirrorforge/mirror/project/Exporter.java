@@ -174,7 +174,7 @@ public final class Exporter {
 					BlockState state = level.getBlockState(pos);
 					BlockState out = state;
 					if (options.delta()) {
-						BaseStore.BaseChunk chunk = baseChunks.get(net.minecraft.world.level.ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
+						BaseStore.BaseChunk chunk = baseChunks.get(net.minecraft.world.level.ChunkPos.pack(pos.getX() >> 4, pos.getZ() >> 4));
 						BlockState before = chunk == null ? AIR : chunk.get(pos.getX(), pos.getY(), pos.getZ());
 						if (state == before) {
 							out = VOID;
@@ -229,11 +229,11 @@ public final class Exporter {
 	private Map<Long, BaseStore.BaseChunk> loadBase(ServerLevel level, Project project) throws IOException, ExportException {
 		Map<Long, BaseStore.BaseChunk> chunks = new HashMap<>();
 		for (net.minecraft.world.level.ChunkPos pos : project.box().chunks()) {
-			BaseStore.BaseChunk chunk = base.read(project.dimension, pos.x, pos.z, level.registryAccess());
+			BaseStore.BaseChunk chunk = base.read(project.dimension, pos.x(), pos.z(), level.registryAccess());
 			if (chunk == null) {
-				throw new ExportException("The survival state of chunk " + pos.x + ", " + pos.z + " is missing.");
+				throw new ExportException("The survival state of chunk " + pos.x() + ", " + pos.z() + " is missing.");
 			}
-			chunks.put(pos.toLong(), chunk);
+			chunks.put(pos.pack(), chunk);
 		}
 		return chunks;
 	}
