@@ -2,6 +2,15 @@
 
 Newest entries first.
 
+## 2026-11-25 (0.5.2, schematic folders)
+
+- **Saved files and fetched files are kept apart.** Only ↓ writes into
+  `schematics/MirrorForge/<project>/`. What Mirrormatica fetches only to show
+  it goes to `temp/`, and the delta for Show's material list to `Delta/`.
+- **The client picks the folder,** so the servers didn't change. Show and ↓
+  ask the server for the same delta file, so Mirrormatica remembers the hash
+  of each delta Show asked for and sends that one to `Delta/`.
+
 ## 2026-11-24 (0.5.1, deleting projects from survival)
 
 - **Survival forwards the delete to the mirror** as a library action over

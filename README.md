@@ -4,7 +4,7 @@ A creative mirror of a survival server for testing. Builds are exported
 automatically as Litematica schematics, sit at the right position on survival,
 and can be shared with other players in game.
 
-> Status: 0.5.1, Phases 0–5 built, plus zones from Litematica selections and
+> Status: 0.5.2, Phases 0–5 built, plus zones from Litematica selections and
 > protected areas. Phase 1 runs on Kinetic; the rest is tested locally.
 > Setup: [`docs/setup-phase1.md`](docs/setup-phase1.md) · Update and usage:
 > [`docs/guide.md`](docs/guide.md) · Library buttons:

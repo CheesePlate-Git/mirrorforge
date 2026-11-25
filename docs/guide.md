@@ -1,6 +1,16 @@
-# MirrorForge 0.5.1 – Update and usage
+# MirrorForge 0.5.2 – Update and usage
 
-As of 2026-11-24 · Minecraft 1.21.10 · Fabric
+As of 2026-11-25 · Minecraft 1.21.10 · Fabric
+
+## What 0.5.2 adds
+
+- **Cleaner schematic folders** below `schematics/MirrorForge/`:
+  - **↓** saves the complete schematic and the delta into the project's own
+    folder, e.g. `farm/`;
+  - Show and shared placements put their files into `temp/`;
+  - the delta Show fetches for the material list goes to `Delta/`.
+- Only Mirrormatica changed. Files from older versions stay where they are;
+  Hide still finds placements shown from the old project folders.
 
 ## What 0.5.1 adds
 

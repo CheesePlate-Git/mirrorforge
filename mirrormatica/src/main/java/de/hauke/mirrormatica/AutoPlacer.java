@@ -47,7 +47,12 @@ public final class AutoPlacer {
 	private AutoPlacer() {
 	}
 
-	/** {@code schematics/MirrorForge/<sub>}. */
+	/** Files fetched only to show them in Litematica: {@code schematics/MirrorForge/temp}. */
+	public static final String TEMP = "temp";
+	/** Deltas fetched by Show, for the material list: {@code schematics/MirrorForge/Delta}. */
+	public static final String DELTA = "Delta";
+
+	/** {@code schematics/MirrorForge/<sub>}: {@link #TEMP}, {@link #DELTA}, "shared" or a project name for saved files. */
 	public static Path folder(String sub) {
 		return DataManager.getSchematicsBaseDirectory().resolve("MirrorForge").resolve(Hashing.safeFileName(sub));
 	}

@@ -94,7 +94,7 @@ here.
 |---|---|
 | **✕** | Asks "Delete?"; a second click deletes the project for everyone, the same as on creative. Its placement is hidden right away. Only works while the mirror is connected. |
 | **↓** | Downloads the complete schematic and the delta (same files as on creative); only saved, not placed. |
-| **Show** | Places the complete schematic in Litematica at its exact spot. Blocks that are already right show nothing, missing ones are blue, wrong ones red, ones to remove purple. The delta is saved next to it, not placed. The sections are sub-regions; step through them in Litematica. |
+| **Show** | Places the complete schematic in Litematica at its exact spot. Blocks that are already right show nothing, missing ones are blue, wrong ones red, ones to remove purple. The delta goes to `schematics/MirrorForge/Delta/`, not placed. The sections are sub-regions; step through them in Litematica. |
 | **Hide** | Removes the placements of that project from Litematica again. Only changes what you see. |
 
 **Material list:** load the delta file (`…-delta.litematic`) through Litematica's menu
@@ -126,8 +126,13 @@ with the distance to you:
 
 | What | Folder |
 |---|---|
-| ↓ downloads and Show (complete + delta) | `schematics/MirrorForge/<project>/` |
-| Shared placements (↓ copies and the files they are shown from) | `schematics/MirrorForge/shared/` |
+| ↓ on a project: what you save (complete + delta) | `schematics/MirrorForge/<project>/` |
+| ↓ on a shared placement | `schematics/MirrorForge/shared/` |
+| Show (the complete schematic it places) and the shared placements you see | `schematics/MirrorForge/temp/` |
+| The delta Show fetches for the material list | `schematics/MirrorForge/Delta/` |
+
+`temp` and `Delta` hold only what Mirrormatica fetched to show you. Your own
+saves never go there.
 
 The position of a file is stored inside the `.litematic` (and in
 `config/mirrorforge/index.json`). If you load such a file through
