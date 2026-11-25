@@ -8,6 +8,7 @@ import de.hauke.mirrorforge.shared.model.ProjectView;
 import de.hauke.mirrorforge.shared.model.ZoneEdit;
 import de.hauke.mirrorforge.shared.net.Payloads;
 import de.hauke.mirrormatica.AutoPlacer;
+import de.hauke.mirrormatica.FileReceiver;
 import de.hauke.mirrormatica.Mirrormatica;
 import de.hauke.mirrormatica.ZoneSelections;
 import fi.dy.masa.litematica.data.DataManager;
@@ -155,9 +156,13 @@ public final class LibraryScreen extends Screen {
 
 	// ------------------------------------------------------------------ show / hide / download
 
-	/** Placements in Litematica that show this project (section ""), any saved state. */
+	/**
+	 * Placements in Litematica that show this project (section ""), any saved state. Show puts its
+	 * files into {@code temp}; before 0.5.2 they were in the project folder.
+	 */
 	private static List<SchematicPlacement> shown(String project, String section) {
-		Path folder = AutoPlacer.folder(project).toAbsolutePath().normalize();
+		Path temp = AutoPlacer.folder(AutoPlacer.TEMP).toAbsolutePath().normalize();
+		Path old = AutoPlacer.folder(project).toAbsolutePath().normalize();
 		String q = Pattern.quote(Hashing.safeFileName(project) + "-");
 		Pattern pattern = section.isEmpty()
 			? Pattern.compile(q + "v\\d+(-delta)?\\.litematic")
@@ -165,7 +170,8 @@ public final class LibraryScreen extends Screen {
 		List<SchematicPlacement> list = new ArrayList<>();
 		for (SchematicPlacement p : DataManager.getSchematicPlacementManager().getAllSchematicsPlacements()) {
 			Path file = p.getSchematicFile();
-			if (file != null && folder.equals(file.toAbsolutePath().normalize().getParent())
+			Path parent = file == null ? null : file.toAbsolutePath().normalize().getParent();
+			if (parent != null && (temp.equals(parent) || old.equals(parent))
 				&& pattern.matcher(file.getFileName().toString()).matches()) {
 				list.add(p);
 			}
@@ -188,16 +194,38 @@ public final class LibraryScreen extends Screen {
 	private void show(Entry e, String section) {
 		hide(e.name, section);
 		fileAction("show", e.name, e.version(false).version, section);
-		fetchDelta(e, section);
+		fetchDelta(e, section, false);
 		status = Component.literal("Loading " + e.name + (section.isEmpty() ? "" : " / " + section) + "...").withStyle(ChatFormatting.GRAY);
 	}
 
-	/** Saves the newest delta into the project folder without placing it. */
-	private static void fetchDelta(Entry e, String section) {
+	/**
+	 * Fetches the newest delta without placing it: into {@code Delta} for Show, or into the project
+	 * folder when the player saves it with ↓.
+	 */
+	private static void fetchDelta(Entry e, String section, boolean save) {
 		LibraryVersion delta = e.version(true);
 		if (delta != null && delta.delta && (section.isEmpty() || hasPart(delta, section))) {
+			if (save) {
+				FileReceiver.expectSave(sha(delta, section));
+			} else {
+				FileReceiver.expectShowDelta(sha(delta, section));
+			}
 			fileAction("download", e.name, delta.version, section);
 		}
+	}
+
+	/** sha256 of the file the mirror sends for this version and section (same match as the mirror). */
+	private static String sha(LibraryVersion v, String section) {
+		if (section.isEmpty()) {
+			return v.sha256;
+		}
+		String sha = "";
+		for (LibraryVersion.PartFile pf : v.partFiles) {
+			if (pf.part.equalsIgnoreCase(section) || pf.part.endsWith(" " + section)) {
+				sha = pf.sha256;
+			}
+		}
+		return sha;
 	}
 
 	private static void fileAction(String op, String project, int version, String section) {
@@ -296,10 +324,11 @@ public final class LibraryScreen extends Screen {
 		if (!e.area()) {
 			LibraryVersion full = e.version(false);
 			boolean saved = full != null && (section.isEmpty() || hasPart(full, section));
-			list.add(new Action("↓", saved ? WHITE : DARK, "Download the complete schematic and the delta (for the material list) into your schematics folder", () -> {
+			list.add(new Action("↓", saved ? WHITE : DARK, "Save the complete schematic and the delta (for the material list) into schematics/MirrorForge/" + Hashing.safeFileName(e.name) + "/", () -> {
 				if (saved) {
+					FileReceiver.expectSave(sha(full, section));
 					fileAction("download", e.name, full.version, section);
-					fetchDelta(e, section);
+					fetchDelta(e, section, true);
 				} else {
 					status = Component.literal("Save the project first.").withStyle(ChatFormatting.RED);
 				}

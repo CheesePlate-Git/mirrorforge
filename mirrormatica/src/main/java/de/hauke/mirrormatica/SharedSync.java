@@ -374,7 +374,12 @@ public final class SharedSync {
 	}
 
 	static Path fileFor(SharedPlacement p) {
-		return AutoPlacer.folder("shared").resolve(p.sha256.substring(0, 8) + "-" + Hashing.safeFileName(p.fileName));
+		return fileFor(p.sha256, p.fileName);
+	}
+
+	/** Shared placements are only shown, so their files live in {@code temp}. */
+	static Path fileFor(String sha256, String fileName) {
+		return AutoPlacer.folder(AutoPlacer.TEMP).resolve(sha256.substring(0, 8) + "-" + Hashing.safeFileName(fileName));
 	}
 
 	private static boolean shaMatches(Path file, String sha) {
