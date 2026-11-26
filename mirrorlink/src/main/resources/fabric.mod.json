@@ -5,13 +5,13 @@
 	"name": "MirrorLink",
 	"description": "Runs on the survival server and sends every changed chunk to a MirrorForge creative mirror.",
 	"authors": [
-		"hauke"
+		"CheesePlate"
 	],
 	"license": "LGPL-3.0-only",
 	"environment": "server",
 	"entrypoints": {
 		"server": [
-			"de.hauke.mirrorforge.link.MirrorLink"
+			"de.cheeseplate.mirrorforge.link.MirrorLink"
 		]
 	},
 	"mixins": [
