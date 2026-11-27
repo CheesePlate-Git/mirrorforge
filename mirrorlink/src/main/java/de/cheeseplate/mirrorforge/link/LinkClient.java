@@ -88,6 +88,8 @@ public final class LinkClient {
 	private volatile Semaphore window;
 	private Thread thread;
 	/** Chat lines from the mirror. */
+	/** Keys of a /mirror-sync on the mirror; MirrorLink saves the world and queues them. */
+	private volatile java.util.function.Consumer<java.util.List<ChunkKey>> syncHandler = keys -> keys.forEach(this::queue);
 	private volatile java.util.function.Consumer<Messages.ChatLine> chatHandler = line -> {
 	};
 
@@ -187,6 +189,15 @@ public final class LinkClient {
 
 	public void setChatHandler(java.util.function.Consumer<Messages.ChatLine> handler) {
 		this.chatHandler = handler;
+	}
+
+	public void setSyncHandler(java.util.function.Consumer<java.util.List<ChunkKey>> handler) {
+		this.syncHandler = handler;
+	}
+
+	/** Sends this record (again) with the next changes. */
+	public void queue(ChunkKey key) {
+		outbox.add(key);
 	}
 
 	/** Sends a chat line to the mirror; dropped when not connected (chat is not worth queueing). */
@@ -388,6 +399,7 @@ public final class LinkClient {
 							waiting.complete(answer);
 						}
 					}
+					case Protocol.SYNC_REQUEST -> syncHandler.accept(Messages.ChunkRequest.decode(frame.payload()).keys());
 					case Protocol.CHAT -> chatHandler.accept(Messages.ChatLine.decode(frame.payload()));
 					default -> LOGGER.debug("Ignoring unknown frame type {}", frame.type());
 				}

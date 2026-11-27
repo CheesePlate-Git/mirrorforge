@@ -2,6 +2,26 @@
 
 Newest entries first.
 
+## 2026-11-27 (0.5.3, /mirror-sync)
+
+- **The command runs on the mirror,** where you see what you want to reset.
+  It asks survival with a new link frame (`SYNC_REQUEST`). Survival saves its
+  world first and then sends the chunks and entity chunks like normal
+  changes. Old versions ignore the frame, so no new protocol version.
+- **A record counts as forced only if survival sent it after the request.**
+  An older copy that was already waiting in the inbox doesn't count, so it
+  can't overwrite a zone with an old state. Forced records are applied
+  before the rest of the inbox.
+- **Forced records skip both protections:** they replace the build in a
+  project zone (and update that zone's base), and a chunk players see is
+  replaced in memory and sent to them again.
+- **Half-loaded chunks** (at the edge of loaded ones) are loaded fully with
+  a `mirrorforge:sync` ticket and replaced; the ticket goes away
+  afterwards. It isn't saved with the world.
+- **Requests live in memory only.** After a restart, the records still
+  arrive and are applied as normal changes.
+- **At most 32 × 32 chunks** per command, ops (level 2) only.
+
 ## 2026-11-25 (0.5.2, schematic folders)
 
 - **Saved files and fetched files are kept apart.** Only ↓ writes into

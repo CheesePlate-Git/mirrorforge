@@ -13,6 +13,7 @@ package de.cheeseplate.mirrorforge.core;
  *   mirror   -> ACK       chunk stored durably on the mirror
  *   both     -> PING/PONG keep-alive
  *   mirror   -> CHUNK_REQUEST  please (re)send these chunks (for the base of project zones)
+ *   mirror   -> SYNC_REQUEST   save, then send these chunks and their entities (/mirror-sync)
  *   survival -> LIB_REQUEST    library question of a player on survival
  *   mirror   -> LIB_RESPONSE   the answer, with the same request id
  *   both     -> CHAT           a chat line or game event of the sending server (or from Discord)
@@ -51,6 +52,11 @@ public final class Protocol {
 	public static final byte CHUNK = 20;
 	public static final byte ACK = 21;
 	public static final byte CHUNK_REQUEST = 22;
+	/**
+	 * Like {@link #CHUNK_REQUEST}, for {@code /mirror-sync}: survival saves its loaded chunks
+	 * first and sends chunks and entity chunks. Same payload as a chunk request.
+	 */
+	public static final byte SYNC_REQUEST = 23;
 	public static final byte LIB_REQUEST = 30;
 	public static final byte LIB_RESPONSE = 31;
 	/** Older versions ignore unknown frames, so chat needs no new protocol version. */

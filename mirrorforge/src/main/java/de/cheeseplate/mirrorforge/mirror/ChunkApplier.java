@@ -7,7 +7,10 @@ import de.cheeseplate.mirrorforge.mirror.mixin.PersistentEntitySectionManagerAcc
 import de.cheeseplate.mirrorforge.mirror.mixin.ServerLevelAccessor;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -21,7 +24,10 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ChunkMap;
+import net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import java.util.EnumSet;
@@ -52,6 +58,9 @@ import org.slf4j.LoggerFactory;
  * loaded right after sees the new data. A chunk that is loaded only by chunk loaders (forceload,
  * tickets, a paused mirror) is replaced in memory. Only chunks a player can see wait in the inbox
  * until the player is gone, so nobody watches blocks change under their feet.
+ *
+ * <p>Records requested with {@code /mirror-sync} ({@link ForcedSync}) skip both rules: they
+ * overwrite project zones and chunks players see, and are sent to those players right away.
  */
 public final class ChunkApplier {
 	private static final Logger LOGGER = LoggerFactory.getLogger("MirrorForge");
@@ -72,6 +81,11 @@ public final class ChunkApplier {
 	private de.cheeseplate.mirrorforge.mirror.project.ProjectStore projects;
 	private de.cheeseplate.mirrorforge.mirror.project.BaseStore base;
 	private final AtomicLong baseTotal = new AtomicLong();
+	private ForcedSync forced;
+	/** Loads half-loaded chunks fully for /mirror-sync; registered by MirrorForge. */
+	private TicketType syncTicket;
+	/** Chunks holding a {@link #syncTicket} -> their level. */
+	private final Map<ChunkKey, ServerLevel> ticketed = new HashMap<>();
 
 	public ChunkApplier(Inbox inbox) {
 		this.inbox = inbox;
@@ -80,6 +94,11 @@ public final class ChunkApplier {
 	public void setZones(de.cheeseplate.mirrorforge.mirror.project.ProjectStore projects, de.cheeseplate.mirrorforge.mirror.project.BaseStore base) {
 		this.projects = projects;
 		this.base = base;
+	}
+
+	public void setForcedSync(ForcedSync forced, TicketType syncTicket) {
+		this.forced = forced;
+		this.syncTicket = syncTicket;
 	}
 
 	/** Chunks that went into the base of a project zone instead of the world. */
@@ -115,7 +134,17 @@ public final class ChunkApplier {
 			return;
 		}
 		long start = System.nanoTime();
-		List<ChunkKey> keys = inbox.peek(BATCH);
+		releaseTickets();
+		// /mirror-sync records first: a player is waiting for them, the backlog can wait.
+		Set<ChunkKey> keys = new java.util.LinkedHashSet<>();
+		if (forced != null) {
+			for (ChunkKey key : forced.readyKeys()) {
+				if (inbox.contains(key)) {
+					keys.add(key);
+				}
+			}
+		}
+		keys.addAll(inbox.peek(BATCH));
 		for (ChunkKey key : keys) {
 			if (System.nanoTime() - start > TIME_BUDGET_NANOS) {
 				break;
@@ -132,7 +161,9 @@ public final class ChunkApplier {
 				continue;
 			}
 			ChunkPos pos = new ChunkPos(key.x(), key.z());
-			if (projects != null && projects.isProtected(key.dimension(), key.x(), key.z())) {
+			boolean force = forced != null && forced.isForced(key);
+			boolean inZone = projects != null && projects.isProtected(key.dimension(), key.x(), key.z());
+			if (inZone && !force) {
 				try {
 					toBase(key);
 				} catch (IOException | RuntimeException e) {
@@ -141,20 +172,32 @@ public final class ChunkApplier {
 				}
 				continue;
 			}
+			if (inZone) {
+				try {
+					// Overwritten on purpose: the survival state is the zone's base again too.
+					alsoToBase(key);
+				} catch (IOException | RuntimeException e) {
+					LOGGER.warn("Could not update the base of {}", key, e);
+				}
+			}
 			if (isLoaded(level, key.kind(), pos)) {
-				if (!level.getChunkSource().chunkMap.getPlayers(pos, false).isEmpty()) {
+				if (!force && !level.getChunkSource().chunkMap.getPlayers(pos, false).isEmpty()) {
 					nearPlayers.add(key);
 					inbox.defer(key);
 					continue;
 				}
 				nearPlayers.remove(key);
 				try {
-					if (!applyLoaded(level, key, pos)) {
+					if (!applyLoaded(level, key, pos, force)) {
 						inbox.defer(key);
+						if (force) {
+							// Half loaded (at the edge of loaded chunks): load it fully, then replace it.
+							holdLoaded(level, key);
+						}
 					}
 				} catch (IOException | RuntimeException e) {
 					LOGGER.error("Could not apply loaded chunk {}, dropping it", key, e);
-					inbox.drop(key);
+					drop(key);
 				}
 				continue;
 			}
@@ -163,7 +206,7 @@ public final class ChunkApplier {
 				apply(level, key, pos);
 			} catch (IOException | RuntimeException e) {
 				LOGGER.error("Could not apply {}, dropping it", key, e);
-				inbox.drop(key);
+				drop(key);
 			}
 		}
 	}
@@ -174,12 +217,13 @@ public final class ChunkApplier {
 	 * @return false if it has to wait for the unload after all (not fully loaded, unloading, not a
 	 *     finished survival chunk)
 	 */
-	private boolean applyLoaded(ServerLevel level, ChunkKey key, ChunkPos pos) throws IOException {
+	private boolean applyLoaded(ServerLevel level, ChunkKey key, ChunkPos pos, boolean force) throws IOException {
 		if (((ChunkMapAccessor) level.getChunkSource().chunkMap).mirrorforge$pendingUnloads().containsKey(pos.toLong())) {
 			return false;
 		}
 		Inbox.Entry entry = inbox.read(key);
 		if (entry == null) {
+			done(key);
 			return true;
 		}
 		CompoundTag tag = entry.data() == null ? null
@@ -191,6 +235,12 @@ public final class ChunkApplier {
 			replaceEntities(level, pos, tag);
 		} else {
 			LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+			if (force && chunk != null && (tag == null || !tag.getStringOr("Status", "").endsWith("full"))) {
+				// Survival never finished this chunk; the mirror keeps its own.
+				LOGGER.info("{} is not generated on survival, kept the mirror's chunk", key);
+				drop(key);
+				return true;
+			}
 			if (chunk == null || tag == null || !tag.getStringOr("Status", "").endsWith("full")) {
 				return false;
 			}
@@ -199,8 +249,12 @@ public final class ChunkApplier {
 				return false;
 			}
 			replaceBlocks(level, chunk, data);
+			if (force) {
+				resend(level, pos);
+			}
 		}
 		inbox.complete(key, entry.version());
+		done(key);
 		appliedTotal.incrementAndGet();
 		lastAppliedAt = System.currentTimeMillis();
 		return true;
@@ -303,9 +357,81 @@ public final class ChunkApplier {
 				return;
 			}
 			inbox.complete(key, entry.version());
+			done(key);
 			appliedTotal.incrementAndGet();
 			lastAppliedAt = System.currentTimeMillis();
 		});
+	}
+
+	private void holdLoaded(ServerLevel level, ChunkKey key) {
+		ChunkKey chunk = new ChunkKey(key.dimension(), ChunkKey.Kind.CHUNK, key.x(), key.z());
+		if (syncTicket != null && ticketed.putIfAbsent(chunk, level) == null) {
+			level.getChunkSource().addTicketWithRadius(syncTicket, new ChunkPos(key.x(), key.z()), 1);
+		}
+	}
+
+	/** Removes the tickets of chunks whose /mirror-sync records are all applied. */
+	private void releaseTickets() {
+		if (ticketed.isEmpty()) {
+			return;
+		}
+		Iterator<Map.Entry<ChunkKey, ServerLevel>> it = ticketed.entrySet().iterator();
+		while (it.hasNext()) {
+			Map.Entry<ChunkKey, ServerLevel> e = it.next();
+			ChunkKey chunk = e.getKey();
+			ChunkKey entities = new ChunkKey(chunk.dimension(), ChunkKey.Kind.ENTITIES, chunk.x(), chunk.z());
+			if (!forced.isForced(chunk) && !forced.isForced(entities)) {
+				e.getValue().getChunkSource().removeTicketWithRadius(syncTicket, new ChunkPos(chunk.x(), chunk.z()), 1);
+				it.remove();
+			}
+		}
+	}
+
+	/** Puts the survival version of a forced chunk into the base without taking it from the inbox. */
+	private void alsoToBase(ChunkKey key) throws IOException {
+		if (key.kind() != ChunkKey.Kind.CHUNK || base == null) {
+			return;
+		}
+		Inbox.Entry entry = inbox.read(key);
+		if (entry != null && entry.data() != null) {
+			base.put(key.dimension(), key.x(), key.z(), entry.data());
+		}
+	}
+
+	private void drop(ChunkKey key) {
+		inbox.drop(key);
+		done(key);
+	}
+
+	private void done(ChunkKey key) {
+		if (forced != null) {
+			forced.done(key);
+		}
+	}
+
+	/**
+	 * Sends a chunk replaced in memory to the players who see it, right away and again a second
+	 * later, when the light engine has caught up.
+	 */
+	private static void resend(ServerLevel level, ChunkPos pos) {
+		sendChunk(level, pos);
+		CompletableFuture.delayedExecutor(1, java.util.concurrent.TimeUnit.SECONDS)
+			.execute(() -> level.getServer().execute(() -> sendChunk(level, pos)));
+	}
+
+	private static void sendChunk(ServerLevel level, ChunkPos pos) {
+		LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+		if (chunk == null) {
+			return;
+		}
+		List<ServerPlayer> players = level.getChunkSource().chunkMap.getPlayers(pos, false);
+		if (players.isEmpty()) {
+			return;
+		}
+		ClientboundLevelChunkWithLightPacket packet = new ClientboundLevelChunkWithLightPacket(chunk, level.getLightEngine(), null, null);
+		for (ServerPlayer player : players) {
+			player.connection.send(packet);
+		}
 	}
 
 	private static boolean isLoaded(ServerLevel level, ChunkKey.Kind kind, ChunkPos pos) {
