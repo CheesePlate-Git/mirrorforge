@@ -1,7 +1,18 @@
 package de.cheeseplate.mirrorforge.mirror;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.Suggestions;
+import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import de.cheeseplate.mirrorforge.core.ChunkKey;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.world.level.ChunkPos;
 import de.cheeseplate.mirrorforge.core.Crypto;
 import de.cheeseplate.mirrorforge.core.Messages;
 import de.cheeseplate.mirrorforge.mirror.project.BaseStore;
@@ -67,6 +78,12 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 	private static ProjectCommands projectCommands;
 	private static LibraryCommands libraryCommands;
 	private static ChatBridge chat;
+	private static ForcedSync forcedSync;
+	/** Keeps a chunk fully loaded until /mirror-sync replaced it; not saved with the world. */
+	private static final TicketType SYNC_TICKET = Registry.register(BuiltInRegistries.TICKET_TYPE,
+		ResourceLocation.fromNamespaceAndPath("mirrorforge", "sync"), new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING));
+	/** Largest area of one /mirror-sync, in chunks (32 × 32). */
+	private static final int MAX_SYNC_CHUNKS = 1024;
 	/** For work from the link thread that has to run on the server thread. */
 	private static volatile MinecraftServer mirrorServer;
 
@@ -155,6 +172,8 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		applier = new ChunkApplier(inbox);
 		applier.setZones(projects, base);
 		applier.setPaused(!config.applyChanges);
+		forcedSync = new ForcedSync(server);
+		applier.setForcedSync(forcedSync, SYNC_TICKET);
 		startApplyTimer(server);
 		if (inbox.size() > 0) {
 			LOGGER.info("{} received chunks are waiting to be applied", inbox.size());
@@ -185,6 +204,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		newServer.setPendingBaseChunks(base::pendingKeys);
 		newServer.setLibraryHandler(MirrorForge::answerSurvival);
 		newServer.setChatHandler(chat::fromLink);
+		newServer.setReceivedListener(forcedSync::received);
 		base.setRequester(keys -> {
 			if (newServer.requestChunks(keys)) {
 				LOGGER.info("Asked survival for {} chunks of a project zone", keys.size());
@@ -330,6 +350,87 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 			.then(Commands.literal("status").executes(MirrorForge::status))
 			.then(Commands.literal("pause").executes(ctx -> setPaused(ctx, true)))
 			.then(Commands.literal("resume").executes(ctx -> setPaused(ctx, false))));
+		// /mirror-sync [<x> <z>] [<x> <z>]: chunk coordinates, suggested from the player's chunk.
+		dispatcher.register(Commands.literal("mirror-sync")
+			.requires(source -> source.hasPermission(2))
+			.executes(ctx -> {
+				ChunkPos here = here(ctx.getSource());
+				return forceSync(ctx, here.x, here.z, here.x, here.z);
+			})
+			.then(Commands.argument("chunk1_x", IntegerArgumentType.integer()).suggests((ctx, b) -> suggestChunk(ctx, b, true))
+				.then(Commands.argument("chunk1_z", IntegerArgumentType.integer()).suggests((ctx, b) -> suggestChunk(ctx, b, false))
+					.executes(ctx -> {
+						int x = IntegerArgumentType.getInteger(ctx, "chunk1_x");
+						int z = IntegerArgumentType.getInteger(ctx, "chunk1_z");
+						return forceSync(ctx, x, z, x, z);
+					})
+					.then(Commands.argument("chunk2_x", IntegerArgumentType.integer()).suggests((ctx, b) -> suggestChunk(ctx, b, true))
+						.then(Commands.argument("chunk2_z", IntegerArgumentType.integer()).suggests((ctx, b) -> suggestChunk(ctx, b, false))
+							.executes(ctx -> forceSync(ctx, IntegerArgumentType.getInteger(ctx, "chunk1_x"), IntegerArgumentType.getInteger(ctx, "chunk1_z"),
+								IntegerArgumentType.getInteger(ctx, "chunk2_x"), IntegerArgumentType.getInteger(ctx, "chunk2_z"))))))));
+	}
+
+	private static ChunkPos here(CommandSourceStack source) {
+		return new ChunkPos(BlockPos.containing(source.getPosition()));
+	}
+
+	/** Suggests the chunk the player stands in: "x z" for an x argument, "z" for a z argument. */
+	private static CompletableFuture<Suggestions> suggestChunk(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder, boolean xArgument) {
+		ChunkPos here = here(ctx.getSource());
+		if (xArgument) {
+			builder.suggest(here.x + " " + here.z);
+			builder.suggest(here.x);
+		} else {
+			builder.suggest(here.z);
+		}
+		return builder.buildFuture();
+	}
+
+	/**
+	 * Overwrites the chunks from (x1, z1) to (x2, z2) with survival's version, also inside project
+	 * zones and while players see them.
+	 */
+	private static int forceSync(CommandContext<CommandSourceStack> ctx, int x1, int z1, int x2, int z2) {
+		CommandSourceStack source = ctx.getSource();
+		if (linkServer == null || applier == null || forcedSync == null) {
+			source.sendFailure(Component.literal("MirrorForge is not running (" + setupProblem + ")"));
+			return 0;
+		}
+		if (linkServer.connectedPeer() == null) {
+			source.sendFailure(Component.literal("Survival is not connected. Check with /mirror status."));
+			return 0;
+		}
+		int minX = Math.min(x1, x2);
+		int maxX = Math.max(x1, x2);
+		int minZ = Math.min(z1, z2);
+		int maxZ = Math.max(z1, z2);
+		long count = (long) (maxX - minX + 1) * (maxZ - minZ + 1);
+		if (count > MAX_SYNC_CHUNKS) {
+			source.sendFailure(Component.literal("That is " + count + " chunks; at most " + MAX_SYNC_CHUNKS + " (32 × 32) at once."));
+			return 0;
+		}
+		String dimension = source.getLevel().dimension().location().toString();
+		List<ChunkKey> keys = new ArrayList<>((int) count * 2);
+		for (int x = minX; x <= maxX; x++) {
+			for (int z = minZ; z <= maxZ; z++) {
+				keys.add(new ChunkKey(dimension, ChunkKey.Kind.CHUNK, x, z));
+				keys.add(new ChunkKey(dimension, ChunkKey.Kind.ENTITIES, x, z));
+			}
+		}
+		forcedSync.start(source, keys, (int) count);
+		if (!linkServer.requestSync(keys)) {
+			forcedSync.cancel(keys);
+			source.sendFailure(Component.literal("Could not reach survival. Check with /mirror status."));
+			return 0;
+		}
+		String area = count == 1 ? "chunk " + minX + ", " + minZ
+			: count + " chunks from " + minX + ", " + minZ + " to " + maxX + ", " + maxZ;
+		source.sendSuccess(() -> Component.literal("Asked survival for " + area + ". They overwrite the mirror as soon as they arrive, "
+			+ "also inside project zones.").withStyle(ChatFormatting.GRAY), true);
+		if (applier.isPaused()) {
+			source.sendSuccess(() -> Component.literal("Applying is paused: they wait until /mirror resume.").withStyle(ChatFormatting.YELLOW), false);
+		}
+		return (int) count;
 	}
 
 	private static String version() {
@@ -373,6 +474,10 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 				+ (applier.baseTotal() > 0 ? " (+" + applier.baseTotal() + " inside zones, kept as their survival state)" : "")
 				+ (lastApplied > 0 ? ", last " + formatAge(lastApplied) + " ago" : "")
 				+ (applier.isPaused() ? " (applying paused)" : "")), false);
+			if (forcedSync != null && forcedSync.openCount() > 0) {
+				int open = forcedSync.openCount();
+				source.sendSuccess(() -> Component.literal("/mirror-sync: " + open + " records still on their way").withStyle(ChatFormatting.GRAY), false);
+			}
 			int waiting = inbox.size();
 			source.sendSuccess(() -> Component.literal("Waiting in inbox: " + waiting
 				+ (applier.waitingForUnload() > 0 ? " (" + applier.waitingForUnload() + " wait until no player sees them)" : "")), false);

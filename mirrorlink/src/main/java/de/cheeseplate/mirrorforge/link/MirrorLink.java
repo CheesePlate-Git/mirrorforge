@@ -155,6 +155,14 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 		client = new LinkClient(config.host.trim(), config.port, secret, dataVersion, outbox);
 		ChatBridge bridge = chat;
 		client.setChatHandler(bridge::fromLink);
+		LinkClient newClient = client;
+		client.setSyncHandler(keys -> server.execute(() -> {
+			// Loaded chunks may have changes that are not on disk yet: save first, like /mirror sync.
+			// The records are queued after the save, so they are read with those changes.
+			server.saveEverything(true, false, false);
+			keys.forEach(newClient::queue);
+			LOGGER.info("The mirror asked for {} records for /mirror-sync", keys.size());
+		}));
 		client.start();
 		LOGGER.info("MirrorLink started, sending changes to {}", client.target());
 	}

@@ -48,6 +48,9 @@ public final class LinkServer {
 	private volatile Function<Messages.LibraryMessage, Messages.LibraryMessage> libraryHandler;
 	/** Chunks still needed for the base of project zones; re-requested on every connect. */
 	private volatile Supplier<List<ChunkKey>> pendingBaseChunks = List::of;
+	/** Told about every received chunk record, after it is stored. */
+	private volatile java.util.function.Consumer<ChunkKey> receivedListener = key -> {
+	};
 	/** Chat lines from survival. */
 	private volatile java.util.function.Consumer<Messages.ChatLine> chatHandler = line -> {
 	};
@@ -120,6 +123,28 @@ public final class LinkServer {
 				LOGGER.debug("Could not send a chat line: {}", e.getMessage());
 			}
 		});
+	}
+
+	public void setReceivedListener(java.util.function.Consumer<ChunkKey> listener) {
+		this.receivedListener = listener;
+	}
+
+	/** Asks survival to save and send these records (/mirror-sync). Returns false if not connected. */
+	public boolean requestSync(List<ChunkKey> keys) {
+		SecureChannel current = session;
+		if (current == null || current.isClosed() || keys.isEmpty()) {
+			return false;
+		}
+		try {
+			for (int from = 0; from < keys.size(); from += Messages.ChunkRequest.MAX_KEYS) {
+				List<ChunkKey> batch = keys.subList(from, Math.min(keys.size(), from + Messages.ChunkRequest.MAX_KEYS));
+				current.send(Protocol.SYNC_REQUEST, new Messages.ChunkRequest(List.copyOf(batch)).encode());
+			}
+			return true;
+		} catch (IOException e) {
+			LOGGER.warn("Could not send a sync request to survival: {}", e.getMessage());
+			return false;
+		}
 	}
 
 	public void setPendingBaseChunks(Supplier<List<ChunkKey>> supplier) {
@@ -232,6 +257,7 @@ public final class LinkServer {
 					case Protocol.CHUNK -> {
 						Messages.ChunkData chunk = Messages.ChunkData.decode(frame.payload());
 						inbox.put(chunk.key(), chunk.data());
+						receivedListener.accept(chunk.key());
 						receivedTotal.incrementAndGet();
 						lastReceivedAt = System.currentTimeMillis();
 						channel.send(Protocol.ACK, new Messages.Ack(chunk.id()).encode());

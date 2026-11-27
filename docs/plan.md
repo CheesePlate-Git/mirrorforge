@@ -332,6 +332,7 @@ First draft; names may still change.
 |---|---|---|
 | `/mirror status` | both | Connection, last sync, waiting chunks |
 | `/mirror sync` | survival | Trigger a sync now |
+| `/mirror-sync [<x> <z>] [<x> <z>]` | mirror | Overwrite these chunks with survival's version now, also in project zones and while players see them |
 | `/mirror pause` / `resume` | both | Pause or resume sending (survival) or applying (mirror) |
 | `/project create <name>` | mirror | Create a zone from the current selection |
 | `/project list` | mirror | Show your zones |

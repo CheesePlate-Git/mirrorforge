@@ -1,6 +1,25 @@
-# MirrorForge 0.5.2 – Update and usage
+# MirrorForge 0.5.3 – Update and usage
 
-As of 2026-11-25 · Minecraft 1.21.10 · Fabric
+As of 2026-11-27 · Minecraft 1.21.10 · Fabric
+
+## What 0.5.3 adds
+
+- **`/mirror-sync [<x> <z>] [<x> <z>]`** on the mirror: overwrites chunks with
+  their survival version right away.
+  - The arguments are chunk coordinates (block coordinate ÷ 16, e.g. F3
+    shows "Chunk: … in 18 7 18"). Tab suggests the chunk you stand in.
+  - No arguments: the chunk you stand in. One pair: that chunk. Two pairs:
+    the rectangle between them, at most 32 × 32 chunks.
+  - It overwrites blocks and entities, **also inside project zones** and
+    **while players see the chunk**; they see the change at once. The zone's
+    survival state for Show is updated too.
+  - Survival saves its world first, so changes it hasn't saved yet are
+    included.
+  - Ops (level 2) only. The chat says "Synced N chunks from survival." when
+    it is done.
+- Update both server mods. With an old MirrorLink on survival nothing
+  arrives, and after 30 seconds the mirror says so. Mirrormatica is
+  unchanged.
 
 ## What 0.5.2 adds
 
