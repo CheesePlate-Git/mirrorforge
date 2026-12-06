@@ -336,8 +336,7 @@ First draft; names may still change.
 | `/mirror pause` / `resume` | both | Pause or resume sending (survival) or applying (mirror) |
 | `/mirror tick [<dimension>]` | mirror | Show the tick rate of all worlds or one (admins) |
 | `/mirror tick <dimension> rate <n>` / `freeze` / `unfreeze` / `step [<n>]` / `reset` | mirror | Tick rate of one world, independent of the others (admins; not saved) |
-| `/testworld` | mirror | Go to the test world (glass at y = 0, never synced); everyone |
-| `/testworld leave` | mirror | Back to the spot and dimension you came from |
+| `/testworld` | mirror | Into the test world (white glass at y = 0, never synced) at your last spot there, or back out to where you came from; everyone |
 | `/project create <name>` | mirror | Create a zone from the current selection |
 | `/project list` | mirror | Show your zones |
 | `/project export <name> [--delta]` | mirror | Create a schematic, optionally as a delta |

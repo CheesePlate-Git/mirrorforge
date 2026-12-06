@@ -223,7 +223,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 	private static void startProjects(MinecraftServer server, MirrorConfig config) {
 		mirrorServer = server;
 		Path root = server.getWorldPath(LevelResource.ROOT).resolve("mirrorforge");
-		testWorld = new TestWorld(root.resolve("testworld-returns.json"));
+		testWorld = new TestWorld(root);
 		testWorld.load();
 		projects = new ProjectStore(root.resolve("projects.json"));
 		projects.load();
