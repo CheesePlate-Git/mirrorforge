@@ -1,17 +1,33 @@
-# MirrorForge 0.6.0 – Update and usage
+# MirrorForge 0.6.1 – Update and usage
 
 As of 2026-12-06 · Minecraft 1.21.10 · Fabric
 
+## What 0.6.1 changes
+
+- **`/testworld` is one command for in and out.** In any other dimension it
+  takes you to the test world, in the test world it takes you back.
+  `/testworld leave` is gone.
+- **The test world remembers where you were in it.** Going in puts you back
+  at the spot and rotation where you last left it (the first time: on the
+  glass at 0, 0). Kept per player in `world/mirrorforge/testworld-spots.json`.
+- **Overworld build height in the test world:** y = -64 to 319, so there are
+  64 blocks of air under the glass to build in.
+- **The layer is white stained glass** at y = 0. Chunks that were generated
+  before 0.6.1 keep their plain glass; delete the test world folder (see
+  below) to get white glass everywhere.
+
 ## What 0.6.0 adds
 
+
 - **A test world on the mirror** (`mirrorforge:testworld`): one layer of
-  glass at y = 0, air above it, nothing below (the world starts at y = 0).
+  glass at y = 0, air above and below it (since 0.6.1 white stained glass,
+  y = -64 to 319).
   No structures, no terrain features, and no mobs spawn there (void biome).
-  - **`/testworld`** takes you there, onto the glass at 0, 0. **`/testworld
-    leave`** brings you back to the exact spot, rotation and dimension you
-    came from. The spot is kept per player in
+  - **`/testworld`** takes you there; in the test world, **`/testworld`**
+    (0.6.0: `/testworld leave`) brings you back to the exact spot, rotation
+    and dimension you came from. The spot is kept per player in
     `world/mirrorforge/testworld-returns.json`, so it survives restarts. If
-    none is stored, `leave` sends you to the world spawn.
+    none is stored, you go to the world spawn.
   - Everyone on the mirror may use it (no op needed): it is a sandbox that
     survival never sees.
   - The sync never touches it: the mirror drops anything survival might send
@@ -188,7 +204,7 @@ the library is unavailable there; shared placements still work.
 - Material lists in the menu count blocks; Litematica's own material list is
   exact (it knows about doors, beds and so on).
 - Data on the mirror: `world/mirrorforge/projects.json`, `base/`, `library/`,
-  `placements/`, `testworld-returns.json`. The test world itself is in
+  `placements/`, `testworld-returns.json`, `testworld-spots.json`. The test world itself is in
   `world/dimensions/mirrorforge/testworld/`; delete that folder (with the
   mirror stopped) to start it fresh. On survival: `world/mirrorlink/placements/`.
 
@@ -223,5 +239,12 @@ measured with item ages over 5 s (overworld +101): test world at 5 → +25, at
 reached the mirror. Not tested: with a real client (movement and rendering
 in a slowed world), zone creation in the test world (needs a real player;
 the check is server-side), `--mirror-only` against the panel (dry run only).
+
+0.6.1, locally with a Carpet bot (2026-12-06): `/testworld` toggles; out
+of the test world it returns to the overworld spot and rotation, back in it
+returns to the last test world spot; `/testworld leave` is rejected. In an
+existing test world, new chunks have white stained glass at y = 0 and air
+from -64; old chunks keep plain glass and load fine with the new height;
+blocks can be set at y = -64 and 319, not at -65.
 
 Not tested yet: on the Kinetic servers, and with several players at once.

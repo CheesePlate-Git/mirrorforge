@@ -2,6 +2,18 @@
 
 Newest entries first.
 
+## 2026-12-06 (0.6.1, test world as a toggle)
+
+- **`/testworld` toggles** instead of `/testworld leave`: one command to
+  remember. Leaving stores the player's test world spot in a second file
+  (`testworld-spots.json`), entering goes back there. The return file stays
+  as it was, so 0.6.0 return points still work.
+- **The test world gets the overworld's height** (y = -64 to 319): an air
+  layer of 64 under the glass in the flat generator keeps the glass at
+  y = 0 and leaves room to build below it. Existing chunks are not
+  regenerated: their sections keep their Y, so they load with air below and
+  their old plain glass.
+
 ## 2026-12-06 (0.6.0, test world and tick rate per world)
 
 - **The test world is a datapack dimension in the mod's resources**
