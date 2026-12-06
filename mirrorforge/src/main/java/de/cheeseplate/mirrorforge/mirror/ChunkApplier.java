@@ -152,6 +152,11 @@ public final class ChunkApplier {
 			if (writing.contains(key)) {
 				continue;
 			}
+			if (TestWorld.is(key.dimension())) {
+				// Never written by the sync, whatever is in the inbox.
+				drop(key);
+				continue;
+			}
 			ServerLevel level = levelFor(server, key.dimension());
 			if (level == null) {
 				if (unknownDimensionsLogged.add(key.dimension())) {

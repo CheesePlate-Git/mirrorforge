@@ -2,6 +2,42 @@
 
 Newest entries first.
 
+## 2026-12-06 (0.6.0, test world and tick rate per world)
+
+- **The test world is a datapack dimension in the mod's resources**
+  (`data/mirrorforge/dimension{,_type}/testworld.json`): flat generator with
+  one glass layer, void biome, no features or structures, and a dimension
+  type from y = 0 to 255 so the glass is at y = 0. Minecraft enables the
+  mod's data pack in existing worlds by itself ("Found new data pack
+  mirrorforge") and creates the dimension; no runtime dimension code.
+- **The sync ignores it by its id** (`mirrorforge:testworld`): the link drops
+  (but acknowledges) records for it, the applier drops any that are already in
+  the inbox, and `/mirror-sync` and zones refuse it. Survival has no such
+  dimension, so it never sends any.
+- **`/testworld` is open to everyone** (level 0): the mirror is creative
+  anyway and the test world can't reach survival. The return point is saved
+  per player on every enter, removed on leave, and only set when you enter
+  from another dimension, so `/testworld` twice keeps the first spot.
+  Entering always puts you at 0.5, 1, 0.5.
+- **Tick rate per world without touching the server loop's timing:** the
+  server keeps ticking at its own rate; a world with its own rate is ticked
+  0 to 10 times per server tick (a carry of rate ÷ server rate). On a server
+  tick it skips it still gets a "frozen" tick, exactly like vanilla
+  `/tick freeze`, because such a world answers `tickRateManager()` with its
+  own `TickRateManager`. So chunks still load and get sent, players are
+  ticked, and entities, block entities, scheduled and random ticks, raids and
+  spawning stand still. `@WrapOperation` on the `ServerLevel.tick` call in
+  `tickChildren`, so other mods (Carpet) can wrap it too.
+- **Left out on purpose:** the rates are not saved (like vanilla `/tick`);
+  clients are not told about a world's rate, so they animate entities at the
+  server's rate (a slowed world looks a little choppy); game time and day
+  time belong to the overworld in vanilla and stay shared; players are not
+  slowed down; no sprint per world. Rate limit 1–200, at most 10 world ticks
+  per server tick.
+- **`deploy.sh --mirror-only`:** uploads and restarts only the mirror, for
+  releases that don't change the link protocol. This one doesn't, so
+  survival keeps MirrorLink 0.5.3.
+
 ## 2026-11-27 (0.5.3, /mirror-sync)
 
 - **The command runs on the mirror,** where you see what you want to reset.

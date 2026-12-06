@@ -263,6 +263,9 @@ public final class ProjectCommands {
 		}
 		boolean area = ZoneEdit.KIND_AREA.equals(edit.kind);
 		String dimension = level.dimension().location().toString();
+		if (de.cheeseplate.mirrorforge.mirror.TestWorld.is(dimension)) {
+			return "!Zones can't be in the test world: it is not synced with survival.";
+		}
 		Project existing = projects.get(name);
 		if (existing != null) {
 			if (createOnly) {

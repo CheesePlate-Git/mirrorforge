@@ -334,6 +334,10 @@ First draft; names may still change.
 | `/mirror sync` | survival | Trigger a sync now |
 | `/mirror-sync [<x> <z>] [<x> <z>]` | mirror | Overwrite these chunks with survival's version now, also in project zones and while players see them |
 | `/mirror pause` / `resume` | both | Pause or resume sending (survival) or applying (mirror) |
+| `/mirror tick [<dimension>]` | mirror | Show the tick rate of all worlds or one (admins) |
+| `/mirror tick <dimension> rate <n>` / `freeze` / `unfreeze` / `step [<n>]` / `reset` | mirror | Tick rate of one world, independent of the others (admins; not saved) |
+| `/testworld` | mirror | Go to the test world (glass at y = 0, never synced); everyone |
+| `/testworld leave` | mirror | Back to the spot and dimension you came from |
 | `/project create <name>` | mirror | Create a zone from the current selection |
 | `/project list` | mirror | Show your zones |
 | `/project export <name> [--delta]` | mirror | Create a schematic, optionally as a delta |
