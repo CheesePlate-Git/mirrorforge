@@ -5,21 +5,26 @@
 #   Mirrormatica -> local client     (CLIENT_MODS_DIR)
 # Old versions of the same mod are removed first. Settings: deploy/deploy.conf.
 #
-# Usage: deploy/deploy.sh [--no-build] [--servers-only|--client-only] [--no-restart] [--dry-run]
+# Usage: deploy/deploy.sh [--no-build] [--servers-only|--client-only|--mirror-only] [--no-restart] [--dry-run]
+#
+#   --mirror-only  Only MirrorForge: upload mirrorforge-<version>.jar and restart only the
+#                  mirror. Survival keeps running and MirrorLink reconnects by itself. Use it
+#                  only when the link protocol did not change since the jar survival runs.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CONF="$ROOT/deploy/deploy.conf"
 
-build=1 servers=1 client=1 restart=1 dry=0
+build=1 servers=1 client=1 restart=1 dry=0 mirror_only=0
 for arg in "$@"; do
 	case "$arg" in
 		--no-build) build=0 ;;
 		--servers-only) client=0 ;;
 		--client-only) servers=0 ;;
+		--mirror-only) client=0 mirror_only=1 ;;
 		--no-restart) restart=0 ;;
 		--dry-run) dry=1 ;;
-		-h|--help) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+		-h|--help) sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
 		*) echo "Unknown option: $arg" >&2; exit 2 ;;
 	esac
 done
@@ -41,12 +46,23 @@ run() {
 	if (( dry )); then echo "[dry-run] $*"; else "$@"; fi
 }
 
-if (( build )); then
-	echo "==> Building $version"
-	run "$ROOT/gradlew" -p "$ROOT" build -x test --quiet
+if (( mirror_only && !servers )); then
+	echo "--mirror-only and --client-only exclude each other." >&2
+	exit 2
 fi
 
-for jar in "$link_jar" "$forge_jar" "$client_jar"; do
+if (( build )); then
+	echo "==> Building $version"
+	if (( mirror_only )); then
+		run "$ROOT/gradlew" -p "$ROOT" :mirrorforge:build -x test --quiet
+	else
+		run "$ROOT/gradlew" -p "$ROOT" build -x test --quiet
+	fi
+fi
+
+jars=("$link_jar" "$forge_jar" "$client_jar")
+(( mirror_only )) && jars=("$forge_jar")
+for jar in "${jars[@]}"; do
 	[[ -f "$jar" ]] || (( dry )) || { echo "Missing $jar (build first)." >&2; exit 1; }
 done
 
@@ -97,7 +113,14 @@ power() {
 		-d "{\"signal\":\"$signal\"}" >/dev/null
 }
 
-if (( servers )); then
+if (( mirror_only )); then
+	upload "$MIRROR_ID" "Mirror" mirrorforge "$forge_jar"
+	if (( restart )) && [[ -n "$API_KEY" && -n "$PANEL_URL" ]]; then
+		power "$MIRROR_ID" "Mirror" restart
+	else
+		echo "==> Restart the mirror to load $version. Survival does not need a restart."
+	fi
+elif (( servers )); then
 	# Both server mods share the link protocol, so they always go out together.
 	upload "$MIRROR_ID" "Mirror" mirrorforge "$forge_jar"
 	upload "$SURVIVAL_ID" "Survival" mirrorlink "$link_jar"

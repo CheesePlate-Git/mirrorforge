@@ -256,10 +256,13 @@ public final class LinkServer {
 				switch (frame.type()) {
 					case Protocol.CHUNK -> {
 						Messages.ChunkData chunk = Messages.ChunkData.decode(frame.payload());
-						inbox.put(chunk.key(), chunk.data());
-						receivedListener.accept(chunk.key());
-						receivedTotal.incrementAndGet();
-						lastReceivedAt = System.currentTimeMillis();
+						// The test world is the mirror's own: never stored, only acknowledged.
+						if (!TestWorld.is(chunk.key().dimension())) {
+							inbox.put(chunk.key(), chunk.data());
+							receivedListener.accept(chunk.key());
+							receivedTotal.incrementAndGet();
+							lastReceivedAt = System.currentTimeMillis();
+						}
 						channel.send(Protocol.ACK, new Messages.Ack(chunk.id()).encode());
 					}
 					case Protocol.PING -> channel.send(Protocol.PONG, frame.payload());

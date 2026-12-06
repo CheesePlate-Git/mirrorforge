@@ -79,6 +79,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 	private static LibraryCommands libraryCommands;
 	private static ChatBridge chat;
 	private static ForcedSync forcedSync;
+	private static TestWorld testWorld;
 	/** Keeps a chunk fully loaded until /mirror-sync replaced it; not saved with the world. */
 	private static final TicketType SYNC_TICKET = Registry.register(BuiltInRegistries.TICKET_TYPE,
 		ResourceLocation.fromNamespaceAndPath("mirrorforge", "sync"), new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING));
@@ -105,6 +106,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> {
 			registerCommands(dispatcher);
 			LibraryCommands.register(dispatcher, () -> libraryCommands);
+			TestWorld.register(dispatcher, () -> testWorld);
 		});
 		ChatBridge.registerEvents();
 		ClientNet.init(Payloads.ROLE_MIRROR, player -> {
@@ -221,6 +223,8 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 	private static void startProjects(MinecraftServer server, MirrorConfig config) {
 		mirrorServer = server;
 		Path root = server.getWorldPath(LevelResource.ROOT).resolve("mirrorforge");
+		testWorld = new TestWorld(root.resolve("testworld-returns.json"));
+		testWorld.load();
 		projects = new ProjectStore(root.resolve("projects.json"));
 		projects.load();
 		base = new BaseStore(root.resolve("base"));
@@ -349,7 +353,8 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 			.requires(source -> source.hasPermission(3))
 			.then(Commands.literal("status").executes(MirrorForge::status))
 			.then(Commands.literal("pause").executes(ctx -> setPaused(ctx, true)))
-			.then(Commands.literal("resume").executes(ctx -> setPaused(ctx, false))));
+			.then(Commands.literal("resume").executes(ctx -> setPaused(ctx, false)))
+			.then(LevelTicks.command()));
 		// /mirror-sync [<x> <z>] [<x> <z>]: chunk coordinates, suggested from the player's chunk.
 		dispatcher.register(Commands.literal("mirror-sync")
 			.requires(source -> source.hasPermission(2))
@@ -392,6 +397,10 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 	 */
 	private static int forceSync(CommandContext<CommandSourceStack> ctx, int x1, int z1, int x2, int z2) {
 		CommandSourceStack source = ctx.getSource();
+		if (TestWorld.is(source.getLevel().dimension().location().toString())) {
+			source.sendFailure(Component.literal("The test world is not synced with survival."));
+			return 0;
+		}
 		if (linkServer == null || applier == null || forcedSync == null) {
 			source.sendFailure(Component.literal("MirrorForge is not running (" + setupProblem + ")"));
 			return 0;
