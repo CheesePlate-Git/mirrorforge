@@ -105,6 +105,33 @@ Not tested, because the real game was open and no dev client may run then:
 - `/testworld` (needs a player), tab suggestions of `/mirror-sync`;
 - Discord.
 
+### Server move to 26.4 (2026-12-19)
+
+Both Kinetic servers (GulaschFriteuse = survival, Mirror CMP) now run 26.4.
+
+- Before: locked panel backups "pre-26.4 (1.21.10) 2026-12-19" of both.
+  The mirror inbox was emptied on 1.21.10 first. The Carpet bot `tnt` on the
+  mirror kept 680 chunks waiting ("no player sees them"), so it was killed
+  for the drain and spawned again at the same spot after the move.
+- Panel: Docker image `ghcr.io/kinetichosting/yolks:java_25` (26.x needs
+  Java 25). `server.jar` is the Fabric launcher for 26.4 / loader 0.20.1, and
+  `fabric-server-launcher.properties` points to
+  `.fabric/server/26.4-server.jar`.
+- Mods: 26.4 versions of the same set. Dropped CraterLib, owo-lib, uilib and
+  yamlconfig (nothing depended on them) and Tinkeroo (client only).
+- BlazeandCave's Advancements Pack 1.20.1 failed to load on 26.4 and stopped
+  the server before the world loaded. It was replaced by BACAP 1.22 (main and
+  Hardcore).
+- Old Axiom game rules (`axiomDoBlockDrops` etc.) are not read by 26.4. The
+  file was rewritten as `axiom:do_block_drops` etc. with Axiom's defaults,
+  which matched the old values.
+- Tickwork's removed rule `fakePlayerFallDamage` was taken out of survival's
+  `world/carpet.conf`.
+- Kept on each server for a rollback: `mods-1.21.10/`, `datapacks-1.21.10/`,
+  `server-1.21.10.jar`.
+- Checked: both start, the link connects, chunks apply, the inbox drains.
+  Not checked yet: Show on survival with a player.
+
 ## 1.21.10 → 26.3 (2026-11-24)
 
 Versions:
