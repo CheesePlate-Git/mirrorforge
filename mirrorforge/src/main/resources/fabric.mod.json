@@ -5,13 +5,13 @@
 	"name": "MirrorForge",
 	"description": "Runs on the creative mirror server and applies the chunks MirrorLink sends from survival.",
 	"authors": [
-		"hauke"
+		"CheesePlate"
 	],
 	"license": "LGPL-3.0-only",
 	"environment": "server",
 	"entrypoints": {
 		"server": [
-			"de.hauke.mirrorforge.mirror.MirrorForge"
+			"de.cheeseplate.mirrorforge.mirror.MirrorForge"
 		]
 	},
 	"mixins": [

@@ -1,6 +1,86 @@
-# MirrorForge 0.5.1 – Update and usage
+# MirrorForge 0.6.1 – Update and usage
 
-As of 2026-11-24 · Minecraft 1.21.10 · Fabric
+As of 2026-12-06 · Minecraft 1.21.10 · Fabric
+
+## What 0.6.1 changes
+
+- **`/testworld` is one command for in and out.** In any other dimension it
+  takes you to the test world, in the test world it takes you back.
+  `/testworld leave` is gone.
+- **The test world remembers where you were in it.** Going in puts you back
+  at the spot and rotation where you last left it (the first time: on the
+  glass at 0, 0). Kept per player in `world/mirrorforge/testworld-spots.json`.
+- **Overworld build height in the test world:** y = -64 to 319, so there are
+  64 blocks of air under the glass to build in.
+- **The layer is white stained glass** at y = 0. Chunks that were generated
+  before 0.6.1 keep their plain glass; delete the test world folder (see
+  below) to get white glass everywhere.
+
+## What 0.6.0 adds
+
+
+- **A test world on the mirror** (`mirrorforge:testworld`): one layer of
+  glass at y = 0, air above and below it (since 0.6.1 white stained glass,
+  y = -64 to 319).
+  No structures, no terrain features, and no mobs spawn there (void biome).
+  - **`/testworld`** takes you there; in the test world, **`/testworld`**
+    (0.6.0: `/testworld leave`) brings you back to the exact spot, rotation
+    and dimension you came from. The spot is kept per player in
+    `world/mirrorforge/testworld-returns.json`, so it survives restarts. If
+    none is stored, you go to the world spawn.
+  - Everyone on the mirror may use it (no op needed): it is a sandbox that
+    survival never sees.
+  - The sync never touches it: the mirror drops anything survival might send
+    for it, `/mirror-sync` and project zones are refused there ("The test
+    world is not synced with survival."), and exports only come from zones.
+  - Day time and weather follow the overworld, as in every vanilla dimension.
+- **Tick rate per world** (admins, level 3): `/mirror tick <dimension> rate
+  <1–200>`, `freeze`, `unfreeze`, `step [<ticks>]`, `reset`; `/mirror tick`
+  lists the worlds with their own rate. Example: `/mirror tick
+  mirrorforge:testworld rate 5` runs the test world at a quarter speed while
+  the overworld keeps 20 ticks per second.
+  - A slowed or frozen world still loads and sends chunks, and players move
+    normally there. Entities, block entities, redstone, scheduled ticks,
+    random ticks and mob spawning follow the world's rate.
+  - Vanilla `/tick freeze` still freezes everything. Day time is shared with
+    the overworld, so it follows the overworld's rate.
+  - Not saved: after a restart every world runs at the server's rate again
+    (like vanilla `/tick`). Survival is not affected.
+- **`deploy/deploy.sh --mirror-only`** uploads only `mirrorforge-<version>.jar`
+  and restarts only the mirror. Survival keeps running; MirrorLink reconnects
+  by itself.
+- Only MirrorForge changed, and the link protocol did not: **survival keeps
+  MirrorLink 0.5.3**, so `deploy/deploy.sh --mirror-only` is enough.
+  Mirrormatica is unchanged.
+
+## What 0.5.3 adds
+
+- **`/mirror-sync [<x> <z>] [<x> <z>]`** on the mirror: overwrites chunks with
+  their survival version right away.
+  - The arguments are chunk coordinates (block coordinate ÷ 16, e.g. F3
+    shows "Chunk: … in 18 7 18"). Tab suggests the chunk you stand in.
+  - No arguments: the chunk you stand in. One pair: that chunk. Two pairs:
+    the rectangle between them, at most 32 × 32 chunks.
+  - It overwrites blocks and entities, **also inside project zones** and
+    **while players see the chunk**; they see the change at once. The zone's
+    survival state for Show is updated too.
+  - Survival saves its world first, so changes it hasn't saved yet are
+    included.
+  - Ops (level 2) only. The chat says "Synced N chunks from survival." when
+    it is done.
+- Update both server mods. With an old MirrorLink on survival nothing
+  arrives, and after 30 seconds the mirror says so. Mirrormatica is
+  unchanged.
+
+## What 0.5.2 adds
+
+- **Cleaner schematic folders** below `schematics/MirrorForge/`:
+  - **↓** saves the complete schematic and the delta into the project's own
+    folder, e.g. `farm/`;
+  - Show and shared placements put their files into `temp/`;
+  - the delta Show fetches for the material list goes to `Delta/`.
+- Only Mirrormatica changed. Files from older versions stay where they are;
+  Hide still finds placements shown from the old project folders.
 
 ## What 0.5.1 adds
 
@@ -88,7 +168,9 @@ Survival keeps collecting changes in the meantime, nothing is lost.
 over SFTP, copies Mirrormatica into `CLIENT_MODS_DIR`, and restarts both servers
 (mirror first) if a panel API key is set. Without an SSH key it asks for the
 panel password once per server. Options: `--no-build`, `--servers-only`,
-`--client-only`, `--no-restart`, `--dry-run`.
+`--client-only`, `--mirror-only`, `--no-restart`, `--dry-run`.
+`--mirror-only` uploads and restarts only the mirror (for releases that don't
+change the link protocol); survival keeps running.
 
 Configs stay as they are. New options in `config/mirrorforge.json` (written
 automatically with their defaults):
@@ -122,7 +204,9 @@ the library is unavailable there; shared placements still work.
 - Material lists in the menu count blocks; Litematica's own material list is
   exact (it knows about doors, beds and so on).
 - Data on the mirror: `world/mirrorforge/projects.json`, `base/`, `library/`,
-  `placements/`. On survival: `world/mirrorlink/placements/`.
+  `placements/`, `testworld-returns.json`, `testworld-spots.json`. The test world itself is in
+  `world/dimensions/mirrorforge/testworld/`; delete that folder (with the
+  mirror stopped) to start it fresh. On survival: `world/mirrorlink/placements/`.
 
 ## Tested
 
@@ -143,5 +227,24 @@ to Litematica selection and back, create from selection with build steps,
 duplicate name refused, delete with confirm, export. Not clicked through in the
 menu: creating a protected area (typing in the test client failed for tool
 reasons; the server side is tested).
+
+0.6.0, locally on the dev servers with a Carpet bot (2026-12-06): the test
+world is created in an existing world; glass at y = 0, air above; no mobs
+after 20 s with 81 chunks loaded; `/testworld` and `leave` return to the
+exact spot and rotation, also after a restart; `leave` without a stored spot
+goes to the world spawn; `/mirror-sync` is refused there. Tick rates,
+measured with item ages over 5 s (overworld +101): test world at 5 → +25, at
+60 → +303, frozen → 0, `step 40` → +40, overworld at 10 → +50, vanilla
+`/tick freeze` → 0 in both; `reset` → normal. A survival change still
+reached the mirror. Not tested: with a real client (movement and rendering
+in a slowed world), zone creation in the test world (needs a real player;
+the check is server-side), `--mirror-only` against the panel (dry run only).
+
+0.6.1, locally with a Carpet bot (2026-12-06): `/testworld` toggles; out
+of the test world it returns to the overworld spot and rotation, back in it
+returns to the last test world spot; `/testworld leave` is rejected. In an
+existing test world, new chunks have white stained glass at y = 0 and air
+from -64; old chunks keep plain glass and load fine with the new height;
+blocks can be set at y = -64 and 319, not at -65.
 
 Not tested yet: on the Kinetic servers, and with several players at once.

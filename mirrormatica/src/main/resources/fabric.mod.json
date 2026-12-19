@@ -5,13 +5,13 @@
 	"name": "Mirrormatica",
 	"description": "Client part of MirrorForge: places schematics from the creative mirror at the right spot in Litematica, shares placements with everyone on the server (replaces Syncmatica) and opens the /library menu.",
 	"authors": [
-		"hauke"
+		"CheesePlate"
 	],
 	"license": "LGPL-3.0-only",
 	"environment": "client",
 	"entrypoints": {
 		"client": [
-			"de.hauke.mirrormatica.Mirrormatica"
+			"de.cheeseplate.mirrormatica.Mirrormatica"
 		]
 	},
 	"mixins": [

@@ -209,8 +209,10 @@ adds that information without creating any extra visible files:
   small index in `config/mirrorforge/placements.json` (in the `.minecraft`
   folder, not in `schematics/`), keyed by the file's hash. Placement state such
   as the current build step lives there too.
-- **Folder:** downloads and exports go to `schematics/MirrorForge/<project>/`,
-  so they do not clutter your own schematic folders.
+- **Folder:** saved downloads go to `schematics/MirrorForge/<project>/`, files
+  that are only shown to `schematics/MirrorForge/temp/`, and the deltas Show
+  fetches to `schematics/MirrorForge/Delta/`, so they do not clutter your own
+  schematic folders.
 - **No sidecar `.txt`/`.json` files** next to the schematics.
 - The **client mod** reads the tag and automatically creates the placement at
   exactly that spot in Litematica. You load the build, and it already sits at
@@ -330,7 +332,11 @@ First draft; names may still change.
 |---|---|---|
 | `/mirror status` | both | Connection, last sync, waiting chunks |
 | `/mirror sync` | survival | Trigger a sync now |
+| `/mirror-sync [<x> <z>] [<x> <z>]` | mirror | Overwrite these chunks with survival's version now, also in project zones and while players see them |
 | `/mirror pause` / `resume` | both | Pause or resume sending (survival) or applying (mirror) |
+| `/mirror tick [<dimension>]` | mirror | Show the tick rate of all worlds or one (admins) |
+| `/mirror tick <dimension> rate <n>` / `freeze` / `unfreeze` / `step [<n>]` / `reset` | mirror | Tick rate of one world, independent of the others (admins; not saved) |
+| `/testworld` | mirror | Into the test world (white glass at y = 0, never synced) at your last spot there, or back out to where you came from; everyone |
 | `/project create <name>` | mirror | Create a zone from the current selection |
 | `/project list` | mirror | Show your zones |
 | `/project export <name> [--delta]` | mirror | Create a schematic, optionally as a delta |

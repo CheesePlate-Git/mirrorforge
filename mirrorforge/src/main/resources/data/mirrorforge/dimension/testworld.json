@@ -1,0 +1,16 @@
+{
+	"type": "mirrorforge:testworld",
+	"generator": {
+		"type": "minecraft:flat",
+		"settings": {
+			"layers": [
+				{ "block": "minecraft:air", "height": 64 },
+				{ "block": "minecraft:white_stained_glass", "height": 1 }
+			],
+			"biome": "minecraft:the_void",
+			"features": false,
+			"lakes": false,
+			"structure_overrides": []
+		}
+	}
+}

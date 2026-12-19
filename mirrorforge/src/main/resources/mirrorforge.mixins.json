@@ -1,12 +1,14 @@
 {
 	"required": true,
-	"package": "de.hauke.mirrorforge.mirror.mixin",
+	"package": "de.cheeseplate.mirrorforge.mirror.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"server": [
 		"ChunkMapAccessor",
 		"EntityStorageAccessor",
+		"MinecraftServerTickMixin",
 		"PersistentEntitySectionManagerAccessor",
-		"ServerLevelAccessor"
+		"ServerLevelAccessor",
+		"ServerLevelTickRateMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

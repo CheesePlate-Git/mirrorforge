@@ -2,6 +2,83 @@
 
 Newest entries first.
 
+## 2026-12-06 (0.6.1, test world as a toggle)
+
+- **`/testworld` toggles** instead of `/testworld leave`: one command to
+  remember. Leaving stores the player's test world spot in a second file
+  (`testworld-spots.json`), entering goes back there. The return file stays
+  as it was, so 0.6.0 return points still work.
+- **The test world gets the overworld's height** (y = -64 to 319): an air
+  layer of 64 under the glass in the flat generator keeps the glass at
+  y = 0 and leaves room to build below it. Existing chunks are not
+  regenerated: their sections keep their Y, so they load with air below and
+  their old plain glass.
+
+## 2026-12-06 (0.6.0, test world and tick rate per world)
+
+- **The test world is a datapack dimension in the mod's resources**
+  (`data/mirrorforge/dimension{,_type}/testworld.json`): flat generator with
+  one glass layer, void biome, no features or structures, and a dimension
+  type from y = 0 to 255 so the glass is at y = 0. Minecraft enables the
+  mod's data pack in existing worlds by itself ("Found new data pack
+  mirrorforge") and creates the dimension; no runtime dimension code.
+- **The sync ignores it by its id** (`mirrorforge:testworld`): the link drops
+  (but acknowledges) records for it, the applier drops any that are already in
+  the inbox, and `/mirror-sync` and zones refuse it. Survival has no such
+  dimension, so it never sends any.
+- **`/testworld` is open to everyone** (level 0): the mirror is creative
+  anyway and the test world can't reach survival. The return point is saved
+  per player on every enter, removed on leave, and only set when you enter
+  from another dimension, so `/testworld` twice keeps the first spot.
+  Entering always puts you at 0.5, 1, 0.5.
+- **Tick rate per world without touching the server loop's timing:** the
+  server keeps ticking at its own rate; a world with its own rate is ticked
+  0 to 10 times per server tick (a carry of rate ÷ server rate). On a server
+  tick it skips it still gets a "frozen" tick, exactly like vanilla
+  `/tick freeze`, because such a world answers `tickRateManager()` with its
+  own `TickRateManager`. So chunks still load and get sent, players are
+  ticked, and entities, block entities, scheduled and random ticks, raids and
+  spawning stand still. `@WrapOperation` on the `ServerLevel.tick` call in
+  `tickChildren`, so other mods (Carpet) can wrap it too.
+- **Left out on purpose:** the rates are not saved (like vanilla `/tick`);
+  clients are not told about a world's rate, so they animate entities at the
+  server's rate (a slowed world looks a little choppy); game time and day
+  time belong to the overworld in vanilla and stay shared; players are not
+  slowed down; no sprint per world. Rate limit 1–200, at most 10 world ticks
+  per server tick.
+- **`deploy.sh --mirror-only`:** uploads and restarts only the mirror, for
+  releases that don't change the link protocol. This one doesn't, so
+  survival keeps MirrorLink 0.5.3.
+
+## 2026-11-27 (0.5.3, /mirror-sync)
+
+- **The command runs on the mirror,** where you see what you want to reset.
+  It asks survival with a new link frame (`SYNC_REQUEST`). Survival saves its
+  world first and then sends the chunks and entity chunks like normal
+  changes. Old versions ignore the frame, so no new protocol version.
+- **A record counts as forced only if survival sent it after the request.**
+  An older copy that was already waiting in the inbox doesn't count, so it
+  can't overwrite a zone with an old state. Forced records are applied
+  before the rest of the inbox.
+- **Forced records skip both protections:** they replace the build in a
+  project zone (and update that zone's base), and a chunk players see is
+  replaced in memory and sent to them again.
+- **Half-loaded chunks** (at the edge of loaded ones) are loaded fully with
+  a `mirrorforge:sync` ticket and replaced; the ticket goes away
+  afterwards. It isn't saved with the world.
+- **Requests live in memory only.** After a restart, the records still
+  arrive and are applied as normal changes.
+- **At most 32 × 32 chunks** per command, ops (level 2) only.
+
+## 2026-11-25 (0.5.2, schematic folders)
+
+- **Saved files and fetched files are kept apart.** Only ↓ writes into
+  `schematics/MirrorForge/<project>/`. What Mirrormatica fetches only to show
+  it goes to `temp/`, and the delta for Show's material list to `Delta/`.
+- **The client picks the folder,** so the servers didn't change. Show and ↓
+  ask the server for the same delta file, so Mirrormatica remembers the hash
+  of each delta Show asked for and sends that one to `Delta/`.
+
 ## 2026-11-24 (0.5.1, deleting projects from survival)
 
 - **Survival forwards the delete to the mirror** as a library action over
