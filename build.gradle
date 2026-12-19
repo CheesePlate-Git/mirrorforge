@@ -7,7 +7,7 @@ subprojects {
 	version = "${rootProject.mod_version}+${rootProject.minecraft_version}"
 	group = rootProject.maven_group
 
-	// Minecraft 26.3 runs on Java 25; compile and test with exactly that JDK.
+	// Minecraft 26.4 runs on Java 25; compile and test with exactly that JDK.
 	plugins.withId('java') {
 		java {
 			toolchain {

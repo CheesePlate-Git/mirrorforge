@@ -1,8 +1,8 @@
 package de.cheeseplate.mirrorforge.shared.server;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import de.cheeseplate.mirrorforge.shared.model.LibraryData;
 import de.cheeseplate.mirrorforge.shared.model.LibraryItem;

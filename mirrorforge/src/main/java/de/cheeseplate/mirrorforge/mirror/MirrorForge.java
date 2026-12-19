@@ -1,7 +1,10 @@
 package de.cheeseplate.mirrorforge.mirror;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
@@ -10,7 +13,7 @@ import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import de.cheeseplate.mirrorforge.core.Crypto;
@@ -82,7 +85,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 	private static TestWorld testWorld;
 	/** Keeps a chunk fully loaded until /mirror-sync replaced it; not saved with the world. */
 	private static final TicketType SYNC_TICKET = Registry.register(BuiltInRegistries.TICKET_TYPE,
-		ResourceLocation.fromNamespaceAndPath("mirrorforge", "sync"), new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING));
+		Identifier.fromNamespaceAndPath("mirrorforge", "sync"), new TicketType(TicketType.NO_TIMEOUT, TicketType.FLAG_LOADING));
 	/** Largest area of one /mirror-sync, in chunks (32 × 32). */
 	private static final int MAX_SYNC_CHUNKS = 1024;
 	/** For work from the link thread that has to run on the server thread. */
@@ -350,43 +353,43 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 
 	private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("mirror")
-			.requires(source -> de.cheeseplate.mirrorforge.shared.compat.McCompat.hasLevel(source, 3))
+			.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
 			.then(Commands.literal("status").executes(MirrorForge::status))
 			.then(Commands.literal("pause").executes(ctx -> setPaused(ctx, true)))
 			.then(Commands.literal("resume").executes(ctx -> setPaused(ctx, false)))
 			.then(LevelTicks.command()));
 		// /mirror-sync [<x> <z>] [<x> <z>]: chunk coordinates, suggested from the player's chunk.
 		dispatcher.register(Commands.literal("mirror-sync")
-			.requires(source -> source.hasPermission(2))
+			.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
 			.executes(ctx -> {
 				ChunkPos here = here(ctx.getSource());
-				return forceSync(ctx, here.x, here.z, here.x, here.z);
+				return forceSync(ctx, here.x(), here.z(), here.x(), here.z());
 			})
-			.then(Commands.argument("chunk1_x", IntegerArgumentType.integer()).suggests((ctx, b) -> suggestChunk(ctx, b, true))
-				.then(Commands.argument("chunk1_z", IntegerArgumentType.integer()).suggests((ctx, b) -> suggestChunk(ctx, b, false))
+			.then(Commands.argument("chunk1_x", IntegerArgument.integer()).suggests(SuggestionProviders.serverOnly((server, ctx, b) -> suggestChunk(ctx, b, true)))
+				.then(Commands.argument("chunk1_z", IntegerArgument.integer()).suggests(SuggestionProviders.serverOnly((server, ctx, b) -> suggestChunk(ctx, b, false)))
 					.executes(ctx -> {
-						int x = IntegerArgumentType.getInteger(ctx, "chunk1_x");
-						int z = IntegerArgumentType.getInteger(ctx, "chunk1_z");
+						int x = IntegerArgument.getInteger(ctx, "chunk1_x");
+						int z = IntegerArgument.getInteger(ctx, "chunk1_z");
 						return forceSync(ctx, x, z, x, z);
 					})
-					.then(Commands.argument("chunk2_x", IntegerArgumentType.integer()).suggests((ctx, b) -> suggestChunk(ctx, b, true))
-						.then(Commands.argument("chunk2_z", IntegerArgumentType.integer()).suggests((ctx, b) -> suggestChunk(ctx, b, false))
-							.executes(ctx -> forceSync(ctx, IntegerArgumentType.getInteger(ctx, "chunk1_x"), IntegerArgumentType.getInteger(ctx, "chunk1_z"),
-								IntegerArgumentType.getInteger(ctx, "chunk2_x"), IntegerArgumentType.getInteger(ctx, "chunk2_z"))))))));
+					.then(Commands.argument("chunk2_x", IntegerArgument.integer()).suggests(SuggestionProviders.serverOnly((server, ctx, b) -> suggestChunk(ctx, b, true)))
+						.then(Commands.argument("chunk2_z", IntegerArgument.integer()).suggests(SuggestionProviders.serverOnly((server, ctx, b) -> suggestChunk(ctx, b, false)))
+							.executes(ctx -> forceSync(ctx, IntegerArgument.getInteger(ctx, "chunk1_x"), IntegerArgument.getInteger(ctx, "chunk1_z"),
+								IntegerArgument.getInteger(ctx, "chunk2_x"), IntegerArgument.getInteger(ctx, "chunk2_z"))))))));
 	}
 
 	private static ChunkPos here(CommandSourceStack source) {
-		return new ChunkPos(BlockPos.containing(source.getPosition()));
+		return ChunkPos.containing(BlockPos.containing(source.getPosition()));
 	}
 
 	/** Suggests the chunk the player stands in: "x z" for an x argument, "z" for a z argument. */
-	private static CompletableFuture<Suggestions> suggestChunk(CommandContext<CommandSourceStack> ctx, SuggestionsBuilder builder, boolean xArgument) {
-		ChunkPos here = here(ctx.getSource());
+	private static CompletableFuture<Suggestions> suggestChunk(CommandContext<? extends SuggestionContext> ctx, SuggestionsBuilder builder, boolean xArgument) {
+		ChunkPos here = ChunkPos.containing(BlockPos.containing(ctx.getSource().position()));
 		if (xArgument) {
-			builder.suggest(here.x + " " + here.z);
-			builder.suggest(here.x);
+			builder.suggest(here.x() + " " + here.z());
+			builder.suggest(here.x());
 		} else {
-			builder.suggest(here.z);
+			builder.suggest(here.z());
 		}
 		return builder.buildFuture();
 	}
@@ -397,7 +400,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 	 */
 	private static int forceSync(CommandContext<CommandSourceStack> ctx, int x1, int z1, int x2, int z2) {
 		CommandSourceStack source = ctx.getSource();
-		if (TestWorld.is(source.getLevel().dimension().location().toString())) {
+		if (TestWorld.is(source.getLevel().dimension().identifier().toString())) {
 			source.sendFailure(Component.literal("The test world is not synced with survival."));
 			return 0;
 		}
@@ -418,7 +421,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 			source.sendFailure(Component.literal("That is " + count + " chunks; at most " + MAX_SYNC_CHUNKS + " (32 × 32) at once."));
 			return 0;
 		}
-		String dimension = source.getLevel().dimension().location().toString();
+		String dimension = source.getLevel().dimension().identifier().toString();
 		List<ChunkKey> keys = new ArrayList<>((int) count * 2);
 		for (int x = minX; x <= maxX; x++) {
 			for (int z = minZ; z <= maxZ; z++) {

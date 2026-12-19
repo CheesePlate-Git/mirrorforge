@@ -36,8 +36,10 @@ public final class SharedPlacementsScreen extends Screen {
 	}
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(g, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		super.extractRenderState(g);
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
 		g.text(font, "Shared placements", 12, 13, 0xFFFFAA00);
 		g.text(font, "Share more with the Share button in Litematica's placement list.", 12 + font.width("Shared placements") + 10, 13, 0xFF777777);
 		int left = 10;

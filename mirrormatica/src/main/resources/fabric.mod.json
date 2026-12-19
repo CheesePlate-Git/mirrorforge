@@ -19,11 +19,11 @@
 	],
 	"depends": {
 		"fabricloader": ">=0.19.5",
-		"minecraft": "~26.3",
+		"minecraft": "~26.4",
 		"java": ">=25",
 		"fabric-api": "*",
-		"malilib": ">=0.30.0- <0.31.0-",
-		"litematica": ">=0.29.0- <0.30.0-"
+		"malilib": ">=0.31.0- <0.32.0-",
+		"litematica": ">=0.30.0- <0.31.0-"
 	},
 	"breaks": {
 		"mirrorlink": "*",

@@ -23,7 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -43,12 +43,12 @@ public final class TestWorld {
 	private static final Logger LOGGER = LoggerFactory.getLogger("MirrorForge");
 	private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 	public static final String ID = "mirrorforge:testworld";
-	public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(ID));
+	public static final ResourceKey<Level> KEY = ResourceKey.create(Registries.DIMENSION, Identifier.parse(ID));
 
 	/** A player's position and rotation in a dimension. */
 	private record Spot(String dimension, double x, double y, double z, float yaw, float pitch) {
 		static Spot of(ServerPlayer player) {
-			return new Spot(player.level().dimension().location().toString(),
+			return new Spot(player.level().dimension().identifier().toString(),
 				player.getX(), player.getY(), player.getZ(), player.getYRot(), player.getXRot());
 		}
 	}
@@ -144,7 +144,7 @@ public final class TestWorld {
 		save(spotsFile, spots);
 		Spot spot = returns.remove(player.getStringUUID());
 		save(returnsFile, returns);
-		ServerLevel level = spot == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(spot.dimension())));
+		ServerLevel level = spot == null ? null : server.getLevel(ResourceKey.create(Registries.DIMENSION, Identifier.parse(spot.dimension())));
 		if (level == null || TestWorld.is(spot.dimension())) {
 			// No stored spot (or its dimension is gone): the world spawn.
 			level = server.findRespawnDimension();

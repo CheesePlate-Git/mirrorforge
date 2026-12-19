@@ -43,6 +43,7 @@ public abstract class PlacementEntryMixin extends WidgetListEntryBase<SchematicP
 			} else {
 				SharedSync.requestRemove(current);
 			}
+			return true;
 		});
 	}
 }

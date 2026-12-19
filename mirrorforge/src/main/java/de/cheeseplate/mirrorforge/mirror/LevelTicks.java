@@ -1,7 +1,7 @@
 package de.cheeseplate.mirrorforge.mirror;
 
-import com.mojang.brigadier.arguments.FloatArgumentType;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.arguments.FloatArgument;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -92,14 +92,14 @@ public final class LevelTicks {
 			.then(Commands.argument("dimension", DimensionArgument.dimension())
 				.executes(ctx -> query(ctx.getSource(), DimensionArgument.getDimension(ctx, "dimension")))
 				.then(Commands.literal("rate")
-					.then(Commands.argument("rate", FloatArgumentType.floatArg(MIN_RATE, MAX_RATE))
-						.executes(ctx -> setRate(ctx, FloatArgumentType.getFloat(ctx, "rate")))))
+					.then(Commands.argument("rate", FloatArgument.floatArg(MIN_RATE, MAX_RATE))
+						.executes(ctx -> setRate(ctx, FloatArgument.getFloat(ctx, "rate")))))
 				.then(Commands.literal("freeze").executes(ctx -> setFrozen(ctx, true)))
 				.then(Commands.literal("unfreeze").executes(ctx -> setFrozen(ctx, false)))
 				.then(Commands.literal("step")
 					.executes(ctx -> step(ctx, 1))
-					.then(Commands.argument("ticks", IntegerArgumentType.integer(1, 72000))
-						.executes(ctx -> step(ctx, IntegerArgumentType.getInteger(ctx, "ticks")))))
+					.then(Commands.argument("ticks", IntegerArgument.integer(1, 72000))
+						.executes(ctx -> step(ctx, IntegerArgument.getInteger(ctx, "ticks")))))
 				.then(Commands.literal("reset").executes(LevelTicks::reset)));
 	}
 
@@ -112,7 +112,7 @@ public final class LevelTicks {
 	}
 
 	private static String name(ServerLevel level) {
-		return level.dimension().location().toString();
+		return level.dimension().identifier().toString();
 	}
 
 	private static int list(CommandContext<CommandSourceStack> ctx) {

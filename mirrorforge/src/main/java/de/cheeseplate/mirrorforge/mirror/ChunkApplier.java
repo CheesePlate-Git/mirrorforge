@@ -425,7 +425,7 @@ public final class ChunkApplier {
 	}
 
 	private static void sendChunk(ServerLevel level, ChunkPos pos) {
-		LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x, pos.z);
+		LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
 		if (chunk == null) {
 			return;
 		}

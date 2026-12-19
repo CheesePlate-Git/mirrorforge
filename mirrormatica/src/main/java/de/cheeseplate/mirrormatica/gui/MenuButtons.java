@@ -5,6 +5,7 @@ import de.cheeseplate.mirrormatica.mixin.GuiBaseAccessor;
 import fi.dy.masa.malilib.gui.GuiBase;
 import fi.dy.masa.malilib.gui.button.ButtonBase;
 import fi.dy.masa.malilib.gui.button.ButtonGeneric;
+import fi.dy.masa.malilib.gui.widgets.WidgetBase;
 import java.util.List;
 import net.minecraft.client.Minecraft;
 
@@ -28,12 +29,16 @@ public final class MenuButtons {
 	/** Called at the end of Litematica's initGui. The real position is found on the first frame. */
 	public static void add(GuiBase gui, int width) {
 		library = gui.addButton(new ButtonGeneric(-1000, TOP, width, 20, "Project library",
-			"Projects from the creative server: show, save, download"), (b, mouseButton) -> Mirrormatica.openLibrary());
+			"Projects from the creative server: show, save, download"), (b, mouseButton) -> {
+				Mirrormatica.openLibrary();
+				return true;
+			});
 		shared = gui.addButton(new ButtonGeneric(-1000, TOP + STEP, width, 20, "Shared placements",
 			"Placements everyone on this server sees"), (b, mouseButton) -> {
 				SharedPlacementsScreen screen = new SharedPlacementsScreen();
 				screen.parent = Minecraft.getInstance().gui.screen();
 				Minecraft.getInstance().gui.setScreen(screen);
+				return true;
 			});
 		pendingGui = gui;
 	}
@@ -43,7 +48,7 @@ public final class MenuButtons {
 			return;
 		}
 		pendingGui = null;
-		List<ButtonBase> others = ((GuiBaseAccessor) gui).mirrormatica$buttons();
+		List<WidgetBase> others = ((GuiBaseAccessor) gui).mirrormatica$widgets();
 		int w = library.getWidth();
 		int screenW = Minecraft.getInstance().getWindow().getGuiScaledWidth();
 		int screenH = Minecraft.getInstance().getWindow().getGuiScaledHeight();
@@ -66,9 +71,9 @@ public final class MenuButtons {
 		}
 	}
 
-	private static boolean free(List<ButtonBase> others, int x, int y, int w) {
-		for (ButtonBase b : others) {
-			if (b == library || b == shared) {
+	private static boolean free(List<WidgetBase> others, int x, int y, int w) {
+		for (WidgetBase widget : others) {
+			if (!(widget instanceof ButtonBase b) || b == library || b == shared) {
 				continue;
 			}
 			if (x < b.getX() + b.getWidth() + 2 && b.getX() < x + w + 2 && y < b.getY() + b.getHeight() + 2 && b.getY() < y + 20 + 2) {

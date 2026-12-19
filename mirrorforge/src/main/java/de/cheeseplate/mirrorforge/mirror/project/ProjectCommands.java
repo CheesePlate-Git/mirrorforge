@@ -1,8 +1,9 @@
 package de.cheeseplate.mirrorforge.mirror.project;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.suggestions.SuggestionProviders;
+import net.minecraft.commands.arguments.StringArgument;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import de.cheeseplate.mirrorforge.shared.model.LibraryData;
@@ -80,59 +81,59 @@ public final class ProjectCommands {
 				.then(Commands.argument("pos", BlockPosArgument.blockPos())
 					.executes(ctx -> c.get().setCorner(ctx, 1, BlockPosArgument.getBlockPos(ctx, "pos")))))
 			.then(Commands.literal("create")
-				.then(Commands.argument("name", StringArgumentType.word())
+				.then(Commands.argument("name", StringArgument.word())
 					.executes(ctx -> c.get().create(ctx, null, null))
 					.then(Commands.argument("from", BlockPosArgument.blockPos())
 						.then(Commands.argument("to", BlockPosArgument.blockPos())
 							.executes(ctx -> c.get().create(ctx, BlockPosArgument.getBlockPos(ctx, "from"), BlockPosArgument.getBlockPos(ctx, "to")))))))
 			.then(Commands.literal("protect")
-				.then(Commands.argument("name", StringArgumentType.word())
+				.then(Commands.argument("name", StringArgument.word())
 					.executes(ctx -> c.get().protect(ctx, null, null))
 					.then(Commands.argument("from", BlockPosArgument.blockPos())
 						.then(Commands.argument("to", BlockPosArgument.blockPos())
 							.executes(ctx -> c.get().protect(ctx, BlockPosArgument.getBlockPos(ctx, "from"), BlockPosArgument.getBlockPos(ctx, "to")))))))
 			.then(Commands.literal("resize")
-				.then(Commands.argument("name", StringArgumentType.word())
+				.then(Commands.argument("name", StringArgument.word())
 					.executes(ctx -> c.get().resize(ctx))))
 			.then(Commands.literal("list").executes(ctx -> c.get().list(ctx)))
 			.then(Commands.literal("info")
-				.then(Commands.argument("name", StringArgumentType.word()).executes(ctx -> c.get().info(ctx))))
+				.then(Commands.argument("name", StringArgument.word()).executes(ctx -> c.get().info(ctx))))
 			.then(Commands.literal("show")
-				.then(Commands.argument("name", StringArgumentType.word()).executes(ctx -> c.get().show(ctx))))
+				.then(Commands.argument("name", StringArgument.word()).executes(ctx -> c.get().show(ctx))))
 			.then(Commands.literal("delete")
-				.then(Commands.argument("name", StringArgumentType.word()).executes(ctx -> c.get().delete(ctx))))
+				.then(Commands.argument("name", StringArgument.word()).executes(ctx -> c.get().delete(ctx))))
 			.then(Commands.literal("export")
-				.then(Commands.argument("name", StringArgumentType.word())
+				.then(Commands.argument("name", StringArgument.word())
 					.executes(ctx -> c.get().export(ctx, ""))
-					.then(Commands.argument("options", StringArgumentType.greedyString())
-						.suggests((ctx, b) -> {
+					.then(Commands.argument("options", StringArgument.greedyString())
+						.suggests(SuggestionProviders.serverOnly((server, ctx, b) -> {
 							for (String s : List.of("delta", "split", "delta split", "delta noair", "delta split noair")) {
 								b.suggest(s);
 							}
 							return b.buildFuture();
-						})
-						.executes(ctx -> c.get().export(ctx, StringArgumentType.getString(ctx, "options"))))))
+						}))
+						.executes(ctx -> c.get().export(ctx, StringArgument.getString(ctx, "options"))))))
 			.then(Commands.literal("part")
 				.then(Commands.literal("add")
-					.then(Commands.argument("zone", StringArgumentType.word())
-						.then(Commands.argument("part", StringArgumentType.word())
+					.then(Commands.argument("zone", StringArgument.word())
+						.then(Commands.argument("part", StringArgument.word())
 							.executes(ctx -> c.get().partAdd(ctx, null, null))
 							.then(Commands.argument("from", BlockPosArgument.blockPos())
 								.then(Commands.argument("to", BlockPosArgument.blockPos())
 									.executes(ctx -> c.get().partAdd(ctx, BlockPosArgument.getBlockPos(ctx, "from"),
 										BlockPosArgument.getBlockPos(ctx, "to"))))))))
 				.then(Commands.literal("remove")
-					.then(Commands.argument("zone", StringArgumentType.word())
-						.then(Commands.argument("part", StringArgumentType.word()).executes(ctx -> c.get().partRemove(ctx)))))
+					.then(Commands.argument("zone", StringArgument.word())
+						.then(Commands.argument("part", StringArgument.word()).executes(ctx -> c.get().partRemove(ctx)))))
 				.then(Commands.literal("list")
-					.then(Commands.argument("zone", StringArgumentType.word()).executes(ctx -> c.get().partList(ctx))))
+					.then(Commands.argument("zone", StringArgument.word()).executes(ctx -> c.get().partList(ctx))))
 				.then(Commands.literal("order")
-					.then(Commands.argument("zone", StringArgumentType.word())
-						.then(Commands.argument("part", StringArgumentType.word())
-							.then(Commands.argument("position", IntegerArgumentType.integer(1, 99)).executes(ctx -> c.get().partOrder(ctx))))))
+					.then(Commands.argument("zone", StringArgument.word())
+						.then(Commands.argument("part", StringArgument.word())
+							.then(Commands.argument("position", IntegerArgument.integer(1, 99)).executes(ctx -> c.get().partOrder(ctx))))))
 				.then(Commands.literal("layers")
-					.then(Commands.argument("zone", StringArgumentType.word())
-						.then(Commands.argument("height", IntegerArgumentType.integer(1, 384)).executes(ctx -> c.get().partLayers(ctx)))))));
+					.then(Commands.argument("zone", StringArgument.word())
+						.then(Commands.argument("height", IntegerArgument.integer(1, 384)).executes(ctx -> c.get().partLayers(ctx)))))));
 	}
 
 	// ------------------------------------------------------------------ selection
@@ -184,7 +185,7 @@ public final class ProjectCommands {
 				+ (ZoneEdit.KIND_AREA.equals(kind) ? "protect" : "create") + " <name> <from> <to>.");
 		}
 		ZoneEdit edit = new ZoneEdit();
-		edit.name = StringArgumentType.getString(ctx, "name");
+		edit.name = StringArgument.getString(ctx, "name");
 		edit.kind = kind;
 		edit.min = box.minArray();
 		edit.max = box.maxArray();
@@ -194,7 +195,7 @@ public final class ProjectCommands {
 	private int resize(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
 		CommandSourceStack source = ctx.getSource();
 		ServerPlayer player = source.getPlayerOrException();
-		Project p = ownProject(source, StringArgumentType.getString(ctx, "name"));
+		Project p = ownProject(source, StringArgument.getString(ctx, "name"));
 		if (p == null) {
 			return 0;
 		}
@@ -476,7 +477,7 @@ public final class ProjectCommands {
 
 	private int info(CommandContext<CommandSourceStack> ctx) {
 		CommandSourceStack source = ctx.getSource();
-		Project p = visibleProject(source, StringArgumentType.getString(ctx, "name"));
+		Project p = visibleProject(source, StringArgument.getString(ctx, "name"));
 		if (p == null) {
 			return 0;
 		}
@@ -493,7 +494,7 @@ public final class ProjectCommands {
 
 	private int show(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
 		ServerPlayer player = ctx.getSource().getPlayerOrException();
-		Project p = visibleProject(ctx.getSource(), StringArgumentType.getString(ctx, "name"));
+		Project p = visibleProject(ctx.getSource(), StringArgument.getString(ctx, "name"));
 		if (p == null) {
 			return 0;
 		}
@@ -503,14 +504,14 @@ public final class ProjectCommands {
 
 	private int delete(CommandContext<CommandSourceStack> ctx) {
 		CommandSourceStack source = ctx.getSource();
-		return reply(source, deleteZone(PlayerRef.of(source), StringArgumentType.getString(ctx, "name")));
+		return reply(source, deleteZone(PlayerRef.of(source), StringArgument.getString(ctx, "name")));
 	}
 
 	// ------------------------------------------------------------------ export
 
 	private int export(CommandContext<CommandSourceStack> ctx, String optionText) {
 		CommandSourceStack source = ctx.getSource();
-		Project p = visibleProject(source, StringArgumentType.getString(ctx, "name"));
+		Project p = visibleProject(source, StringArgument.getString(ctx, "name"));
 		if (p == null) {
 			return 0;
 		}
@@ -563,14 +564,14 @@ public final class ProjectCommands {
 	private int partAdd(CommandContext<CommandSourceStack> ctx, BlockPos from, BlockPos to) throws CommandSyntaxException {
 		CommandSourceStack source = ctx.getSource();
 		ServerPlayer player = source.getPlayer();
-		Project p = ownProject(source, StringArgumentType.getString(ctx, "zone"));
+		Project p = ownProject(source, StringArgument.getString(ctx, "zone"));
 		if (p == null) {
 			return 0;
 		}
 		if (p.isArea()) {
 			return fail(source, "Protected areas have no parts.");
 		}
-		String name = ProjectStore.normalize(StringArgumentType.getString(ctx, "part"));
+		String name = ProjectStore.normalize(StringArgument.getString(ctx, "part"));
 		if (!ProjectStore.NAME.matcher(name).matches()) {
 			return fail(source, "Part names use a-z, 0-9, - and _ (max 32), e.g. redstone.");
 		}
@@ -622,13 +623,13 @@ public final class ProjectCommands {
 
 	private int partRemove(CommandContext<CommandSourceStack> ctx) {
 		CommandSourceStack source = ctx.getSource();
-		Project p = ownProject(source, StringArgumentType.getString(ctx, "zone"));
+		Project p = ownProject(source, StringArgument.getString(ctx, "zone"));
 		if (p == null) {
 			return 0;
 		}
-		Project.Part part = p.part(StringArgumentType.getString(ctx, "part"));
+		Project.Part part = p.part(StringArgument.getString(ctx, "part"));
 		if (part == null) {
-			return fail(source, "No part \"" + StringArgumentType.getString(ctx, "part") + "\" in \"" + p.name + "\".");
+			return fail(source, "No part \"" + StringArgument.getString(ctx, "part") + "\" in \"" + p.name + "\".");
 		}
 		p.parts.remove(part);
 		projects.changed();
@@ -638,7 +639,7 @@ public final class ProjectCommands {
 
 	private int partList(CommandContext<CommandSourceStack> ctx) {
 		CommandSourceStack source = ctx.getSource();
-		Project p = visibleProject(source, StringArgumentType.getString(ctx, "zone"));
+		Project p = visibleProject(source, StringArgument.getString(ctx, "zone"));
 		if (p == null) {
 			return 0;
 		}
@@ -655,15 +656,15 @@ public final class ProjectCommands {
 
 	private int partOrder(CommandContext<CommandSourceStack> ctx) {
 		CommandSourceStack source = ctx.getSource();
-		Project p = ownProject(source, StringArgumentType.getString(ctx, "zone"));
+		Project p = ownProject(source, StringArgument.getString(ctx, "zone"));
 		if (p == null) {
 			return 0;
 		}
-		Project.Part part = p.part(StringArgumentType.getString(ctx, "part"));
+		Project.Part part = p.part(StringArgument.getString(ctx, "part"));
 		if (part == null) {
-			return fail(source, "No part \"" + StringArgumentType.getString(ctx, "part") + "\" in \"" + p.name + "\".");
+			return fail(source, "No part \"" + StringArgument.getString(ctx, "part") + "\" in \"" + p.name + "\".");
 		}
-		int position = IntegerArgumentType.getInteger(ctx, "position");
+		int position = IntegerArgument.getInteger(ctx, "position");
 		List<Project.Part> ordered = new ArrayList<>(p.partsInOrder());
 		ordered.remove(part);
 		ordered.add(Math.min(position - 1, ordered.size()), part);
@@ -676,14 +677,14 @@ public final class ProjectCommands {
 
 	private int partLayers(CommandContext<CommandSourceStack> ctx) {
 		CommandSourceStack source = ctx.getSource();
-		Project p = ownProject(source, StringArgumentType.getString(ctx, "zone"));
+		Project p = ownProject(source, StringArgument.getString(ctx, "zone"));
 		if (p == null) {
 			return 0;
 		}
 		if (p.isArea()) {
 			return fail(source, "Protected areas have no parts.");
 		}
-		int height = IntegerArgumentType.getInteger(ctx, "height");
+		int height = IntegerArgument.getInteger(ctx, "height");
 		Project.Box zone = p.box();
 		int count = (zone.sizeY() + height - 1) / height;
 		if (count > MAX_PARTS) {

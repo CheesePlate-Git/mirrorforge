@@ -12,7 +12,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(value = GuiBase.class, remap = false)
 public abstract class GuiBaseRenderMixin {
 	@Inject(method = "extractRenderState", at = @At("HEAD"))
-	private void mirrormatica$layout(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTicks, CallbackInfo ci) {
+	private void mirrormatica$layout(GuiGraphicsExtractor g, CallbackInfo ci) {
 		MenuButtons.layout((GuiBase) (Object) this);
 	}
 }

@@ -20,6 +20,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.ChatFormatting;
 import net.minecraft.SharedConstants;
+import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
@@ -188,7 +189,7 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 
 	private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
 		dispatcher.register(Commands.literal("mirror")
-			.requires(source -> de.cheeseplate.mirrorforge.shared.compat.McCompat.hasLevel(source, 3))
+			.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))
 			.then(Commands.literal("status").executes(MirrorLink::status))
 			.then(Commands.literal("sync").executes(MirrorLink::sync))
 			.then(Commands.literal("pause").executes(ctx -> setPaused(ctx, true)))

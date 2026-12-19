@@ -2,7 +2,7 @@
 
 Notes for the next port. Each section lists what changed for that version.
 Version-sensitive calls go into
-`shared/src/main/java/de/hauke/mirrorforge/shared/compat/McCompat.java`.
+`shared/src/main/java/de/cheeseplate/mirrorforge/shared/compat/McCompat.java`.
 
 ## General steps
 
@@ -44,6 +44,66 @@ Minecraft.
 | `mirrormatica/mixin/OverlayTypeMixin` | Litematica `ChunkRendererSchematicVbo.getOverlayType(BlockState, BlockState)` |
 | `mirrormatica/mixin/PlacementManagerMixin` | Litematica `SchematicPlacementManager.addSchematicPlacement(SchematicPlacement, boolean)` |
 | `mirrormatica/mixin/MaterialCacheMixin` | Litematica `MaterialCache.getRequiredBuildItemForState(BlockState)` |
+
+## 26.3 → 26.4 (2026-12-19)
+
+Versions:
+- Minecraft 26.4, Fabric Loader 0.20.1, Loom **1.19.7** (1.19.4 fails with
+  `NumberFormatException: "3-mojang"` while setting up 26.4; 1.20.x needs
+  Gradle 9.9), Gradle 9.8.2, Fabric API 0.170.0+26.4.1;
+- Litematica 0.30.1 (`nOuWQ8NE`), MaLiLib 0.31.1 (`yh6oUbFh`);
+- Java 25 as before.
+
+This branch started from the 26.3 port and merged `main` (0.6.1), so it
+also carries `/mirror-sync`, the test world and the per-world tick rates.
+
+Commands (Brigadier types and lambdas are checked when a world loads, not
+at compile time):
+- `IntegerArgumentType` / `StringArgumentType` / `FloatArgumentType` →
+  `IntegerArgument` / `StringArgument` / `FloatArgument` in
+  `net.minecraft.commands.arguments`. The method names stay
+  (`integer()`, `word()`, `floatArg()`, `getInteger()`, …).
+- `.requires(source -> hasLevel(...))` →
+  `.requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_ADMINS))`
+  (`LEVEL_GAMEMASTERS` for level 2).
+- `.suggests((ctx, b) -> …)` →
+  `.suggests(SuggestionProviders.serverOnly((server, ctx, b) -> …))`. The
+  context is now a `SuggestionContext` (`ctx.getSource().position()`), not a
+  `CommandSourceStack`.
+
+Other renames:
+- `ChunkPos(BlockPos)` → `ChunkPos.containing(BlockPos)`.
+- Client: `Screen.extractRenderState(g, mouseX, mouseY, delta)` →
+  `extractRenderState(g)`, with `g.mouseX()` / `g.mouseY()`;
+  `AbstractWidget.visible` is protected → `setVisible(...)`.
+- MaLiLib: button listeners now return a `boolean` (`true` = handled), and
+  `GuiBase.buttons` is gone: buttons are in `GuiBase.widgets`
+  (`List<WidgetBase>`). `GuiBase.extractRenderState` takes only the
+  `GuiGraphicsExtractor`.
+
+Data packs: the dimension type of the test world
+(`data/mirrorforge/dimension_type/testworld.json`) is now a copy of the vanilla
+26.4 `overworld.json`. 26.4 needs `attributes`, `default_clock`,
+`has_ender_dragon_fight` and `timelines`, and `bed_works`, `effects`,
+`natural`, … are gone. Copy the vanilla file again next time instead of
+patching it.
+
+Mixins changed: `GuiBaseRenderMixin` (handler signature), `GuiBaseAccessor`
+(now reads `widgets`). All other targets exist unchanged, checked with
+`javap` against the Litematica and MaLiLib jars.
+
+Tested on dev servers (worlds backed up and restored):
+- both servers start and all server mixins apply, including the per-world
+  tick rate mixins;
+- the link connects and chunks arrive;
+- `/mirror-sync` with one and with two chunk pairs, and `/mirror tick
+  <dimension> [rate]`, run over RCON.
+
+Not tested, because the real game was open and no dev client may run then:
+- Mirrormatica in game (library screen, menu buttons, Share button, the
+  overlay and material mixins);
+- `/testworld` (needs a player), tab suggestions of `/mirror-sync`;
+- Discord.
 
 ## 1.21.10 → 26.3 (2026-11-24)
 

@@ -416,9 +416,9 @@ public final class LibraryScreen extends Screen {
 			create.setMessage(Component.literal(createLabel()));
 		});
 		boolean usable = preview.edit() != null;
-		name.visible = usable;
-		kind.visible = usable;
-		create.visible = usable;
+		name.setVisible(usable);
+		kind.setVisible(usable);
+		create.setVisible(usable);
 		addRenderableWidget(name);
 		addRenderableWidget(kind);
 		addRenderableWidget(create);
@@ -463,8 +463,10 @@ public final class LibraryScreen extends Screen {
 	// ------------------------------------------------------------------ rendering
 
 	@Override
-	public void extractRenderState(GuiGraphicsExtractor g, int mouseX, int mouseY, float partialTick) {
-		super.extractRenderState(g, mouseX, mouseY, partialTick);
+	public void extractRenderState(GuiGraphicsExtractor g) {
+		super.extractRenderState(g);
+		int mouseX = g.mouseX();
+		int mouseY = g.mouseY();
 		LibraryData data = Mirrormatica.library();
 		g.text(font, "Project library", 12, 13, GOLD);
 		String server = onMirror() ? "Creative" : "Survival";
