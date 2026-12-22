@@ -2,6 +2,16 @@
 
 Newest entries first.
 
+## 2026-12-22 (0.6.2, shared placements hidden by default)
+
+- **Shared placements start hidden on every client.** Before, every entry
+  in the list was downloaded and loaded as a Litematica placement as soon
+  as the list arrived, which made large shares lag for everyone. Now an
+  entry is only loaded when the player presses **Show**. The owner's own
+  placement stays loaded, since it is already there.
+- The choice is not saved: after rejoining, everything is hidden again.
+  That keeps the client from loading anything large on join.
+
 ## 2026-12-06 (0.6.1, test world as a toggle)
 
 - **`/testworld` toggles** instead of `/testworld leave`: one command to

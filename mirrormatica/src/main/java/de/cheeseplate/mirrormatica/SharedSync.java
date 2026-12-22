@@ -31,9 +31,11 @@ import net.minecraft.world.level.block.Rotation;
 /**
  * Shared placements on the client: the Syncmatica replacement.
  *
- * <p>The server sends the full list after every change. Each entry becomes a Litematica placement
- * (not saved by Litematica, the server is the source). When the owner moves, rotates or mirrors
- * one in Litematica, the change is sent once it has been still for a second.
+ * <p>The server sends the full list after every change. Entries start hidden: nothing is downloaded
+ * or loaded until the player presses Show, so large shared schematics cost nothing until then. A
+ * shown entry becomes a Litematica placement (not saved by Litematica, the server is the source).
+ * When the owner moves, rotates or mirrors one in Litematica, the change is sent once it has been
+ * still for a second.
  */
 public final class SharedSync {
 	static boolean creating;
@@ -104,7 +106,8 @@ public final class SharedSync {
 					AutoPlacer.track(adopt, p.dimension);
 					m.lastSeen = state(adopt);
 				} else {
-					show(m);
+					// Hidden until the player presses Show: no download, no schematic loaded.
+					m.hiddenLocally = true;
 				}
 			} else {
 				boolean moved = m.info.origin[0] != p.origin[0] || m.info.origin[1] != p.origin[1] || m.info.origin[2] != p.origin[2]

@@ -2,6 +2,14 @@
 
 As of 2026-12-06 · Minecraft 1.21.10 · Fabric
 
+## What 0.6.2 changes
+
+- **Shared placements start hidden.** When someone shares a schematic, it
+  is no longer downloaded and loaded into Litematica for everyone at once.
+  It shows up in the **Shared placements** screen, and only **Show**
+  downloads and loads it, for you alone. Your own shares stay shown. Only
+  Mirrormatica changed; the server mods are the same as in 0.6.1.
+
 ## What 0.6.1 changes
 
 - **`/testworld` is one command for in and out.** In any other dimension it
