@@ -110,8 +110,13 @@ mirror is down (they just can't be changed then).
 
 **Sharing:** load a schematic in Litematica as usual, open Litematica's
 placement list and press **Share** on its entry. Everyone on both servers now
-sees it at the same spot. Moving, rotating or mirroring it in Litematica is
+can show it at the same spot. Moving, rotating or mirroring it in Litematica is
 sent to everyone. **Unshare** on the same entry takes it back.
+
+**Hidden by default (since 0.6.2):** placements shared by others start hidden.
+Their schematic is neither downloaded nor loaded into Litematica until you
+press **Show**, so large shares don't cause lag. Your own shares stay shown.
+After rejoining, everything is hidden again.
 
 **Shared placements** (Litematica main menu) lists everything that is shared,
 with the distance to you:
@@ -119,7 +124,7 @@ with the distance to you:
 | Button | What happens |
 |---|---|
 | **↓** | Saves the schematic as `schematics/MirrorForge/shared/<name>.litematic`, without placing it. |
-| **Show / Hide** | Shows or hides it only for you. |
+| **Show / Hide** | Shows or hides it only for you. Show downloads and loads the schematic the first time. |
 | **✕** | Asks "Remove for all?"; a second click removes it for everyone. Anyone may remove any placement. |
 
 ## Where files go
