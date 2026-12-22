@@ -2,6 +2,11 @@
 
 As of 2026-12-06 · Minecraft 1.21.10 · Fabric
 
+## What 0.6.3 changes
+
+- **Licence:** all three mods are All Rights Reserved now. Nothing else
+  changed, so nobody has to update from 0.6.2.
+
 ## What 0.6.2 changes
 
 - **Shared placements start hidden.** When someone shares a schematic, it
