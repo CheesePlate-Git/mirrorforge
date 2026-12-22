@@ -2,6 +2,12 @@
 
 Newest entries first.
 
+## 2026-12-22 (licence)
+
+- **All three mods are All Rights Reserved now,** like Tinkeroo. The metadata
+  said LGPL-3.0-only before, without a licence file. Releases up to 0.6.2
+  were published with that entry and keep it.
+
 ## 2026-12-22 (0.6.2, shared placements hidden by default)
 
 - **Shared placements start hidden on every client.** Before, every entry
