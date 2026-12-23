@@ -1,0 +1,15 @@
+{
+	"required": true,
+	"package": "de.cheeseplate.mirrorforge.shared.carpet.mixin",
+	"plugin": "de.cheeseplate.mirrorforge.shared.carpet.CarpetMixinPlugin",
+	"compatibilityLevel": "JAVA_21",
+	"server": [
+		"LoggerRegistryAccessor",
+		"LoggerRegistryMixin",
+		"SettingsManagerInvoker",
+		"SettingsManagerMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

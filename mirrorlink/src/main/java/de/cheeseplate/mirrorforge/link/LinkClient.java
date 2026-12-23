@@ -93,6 +93,13 @@ public final class LinkClient {
 	private volatile java.util.function.Consumer<Messages.ChatLine> chatHandler = line -> {
 	};
 
+	/** Carpet rules and subscriptions from the mirror. */
+	private volatile java.util.function.Consumer<Messages.CarpetUpdate> carpetHandler = update -> {
+	};
+	/** Called on every new connection. */
+	private volatile Runnable connectedHandler = () -> {
+	};
+
 	public LinkClient(String host, int port, byte[] secret, int dataVersion, Outbox outbox) {
 		java.util.List<String> list = new java.util.ArrayList<>();
 		for (String h : host.split("[,\\s]+")) {
@@ -191,6 +198,14 @@ public final class LinkClient {
 		this.chatHandler = handler;
 	}
 
+	public void setCarpetHandler(java.util.function.Consumer<Messages.CarpetUpdate> handler) {
+		this.carpetHandler = handler;
+	}
+
+	public void setConnectedHandler(Runnable handler) {
+		this.connectedHandler = handler;
+	}
+
 	public void setSyncHandler(java.util.function.Consumer<java.util.List<ChunkKey>> handler) {
 		this.syncHandler = handler;
 	}
@@ -202,15 +217,24 @@ public final class LinkClient {
 
 	/** Sends a chat line to the mirror; dropped when not connected (chat is not worth queueing). */
 	public void sendChat(Messages.ChatLine line) {
+		sendLater(Protocol.CHAT, line.encode());
+	}
+
+	/** Dropped when not connected: survival sends everything again after connecting. */
+	public void sendCarpet(Messages.CarpetUpdate update) {
+		sendLater(Protocol.CARPET, update.encode());
+	}
+
+	private void sendLater(byte type, byte[] payload) {
 		SecureChannel session = channel;
 		if (state != State.CONNECTED || session == null || session.isClosed()) {
 			return;
 		}
 		librarySender.execute(() -> {
 			try {
-				session.send(Protocol.CHAT, line.encode());
+				session.send(type, payload);
 			} catch (IOException e) {
-				LOGGER.debug("Could not send a chat line: {}", e.getMessage());
+				LOGGER.debug("Could not send a frame of type {}: {}", type, e.getMessage());
 			}
 		});
 	}
@@ -285,6 +309,7 @@ public final class LinkClient {
 				state = State.CONNECTED;
 				retryDelay = MIN_RETRY_MS;
 				LOGGER.info("Connected to mirror at {}", target());
+				connectedHandler.run();
 				runSession(newChannel);
 			} catch (SecureChannel.AuthException e) {
 				lastError = e.getMessage();
@@ -401,6 +426,7 @@ public final class LinkClient {
 					}
 					case Protocol.SYNC_REQUEST -> syncHandler.accept(Messages.ChunkRequest.decode(frame.payload()).keys());
 					case Protocol.CHAT -> chatHandler.accept(Messages.ChatLine.decode(frame.payload()));
+					case Protocol.CARPET -> carpetHandler.accept(Messages.CarpetUpdate.decode(frame.payload()));
 					default -> LOGGER.debug("Ignoring unknown frame type {}", frame.type());
 				}
 			}

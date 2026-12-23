@@ -6,10 +6,27 @@ base {
 	archivesName = project.name
 }
 
+repositories {
+	exclusiveContent {
+		forRepository {
+			maven {
+				name = 'Modrinth'
+				url = 'https://api.modrinth.com/maven'
+			}
+		}
+		filter {
+			includeGroup 'maven.modrinth'
+		}
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${rootProject.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${rootProject.loader_version}"
 	implementation "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
+
+	// Optional at runtime: the servers sync its rules and /log subscriptions
+	compileOnly "maven.modrinth:carpet:${rootProject.carpet_version}"
 
 	implementation project(':core')
 	include project(':core')

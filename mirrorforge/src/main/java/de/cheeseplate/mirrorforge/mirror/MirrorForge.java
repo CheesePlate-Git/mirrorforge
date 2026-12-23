@@ -8,6 +8,7 @@ import net.minecraft.commands.suggestions.SuggestionProviders;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
+import de.cheeseplate.mirrorforge.core.CarpetSync;
 import de.cheeseplate.mirrorforge.core.ChunkKey;
 import java.util.concurrent.CompletableFuture;
 import net.minecraft.core.BlockPos;
@@ -24,6 +25,7 @@ import de.cheeseplate.mirrorforge.mirror.project.LibraryStore;
 import de.cheeseplate.mirrorforge.mirror.project.Project;
 import de.cheeseplate.mirrorforge.mirror.project.ProjectCommands;
 import de.cheeseplate.mirrorforge.mirror.project.ProjectStore;
+import de.cheeseplate.mirrorforge.shared.carpet.CarpetBridge;
 import de.cheeseplate.mirrorforge.shared.model.ProjectView;
 import de.cheeseplate.mirrorforge.shared.net.Payloads;
 import de.cheeseplate.mirrorforge.shared.server.ClientNet;
@@ -199,6 +201,11 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		}
 		int dataVersion = SharedConstants.getCurrentVersion().dataVersion().version();
 		LinkServer newServer = new LinkServer(config.bindAddress, config.listenPort, secret, dataVersion, inbox);
+		if (FabricLoader.getInstance().isModLoaded("carpet")) {
+			// Before the start: survival sends its rules as soon as it is connected.
+			CarpetSync carpet = CarpetBridge.start(server, false, newServer::sendCarpet);
+			newServer.setCarpetHandler(update -> server.execute(() -> carpet.receive(update)));
+		}
 		try {
 			newServer.start();
 		} catch (IOException e) {

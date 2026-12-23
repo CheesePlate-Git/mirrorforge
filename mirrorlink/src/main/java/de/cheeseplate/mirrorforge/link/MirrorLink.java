@@ -2,7 +2,9 @@ package de.cheeseplate.mirrorforge.link;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.context.CommandContext;
+import de.cheeseplate.mirrorforge.core.CarpetSync;
 import de.cheeseplate.mirrorforge.core.Crypto;
+import de.cheeseplate.mirrorforge.shared.carpet.CarpetBridge;
 import de.cheeseplate.mirrorforge.shared.net.Payloads;
 import de.cheeseplate.mirrorforge.shared.server.ClientNet;
 import de.cheeseplate.mirrorforge.shared.server.LibraryCommands;
@@ -164,6 +166,11 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 			keys.forEach(newClient::queue);
 			LOGGER.info("The mirror asked for {} records for /mirror-sync", keys.size());
 		}));
+		if (FabricLoader.getInstance().isModLoaded("carpet")) {
+			CarpetSync carpet = CarpetBridge.start(server, true, newClient::sendCarpet);
+			client.setCarpetHandler(update -> server.execute(() -> carpet.receive(update)));
+			client.setConnectedHandler(() -> server.execute(carpet::connected));
+		}
 		client.start();
 		LOGGER.info("MirrorLink started, sending changes to {}", client.target());
 	}

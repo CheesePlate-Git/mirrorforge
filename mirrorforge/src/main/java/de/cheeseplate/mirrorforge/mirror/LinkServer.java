@@ -54,7 +54,10 @@ public final class LinkServer {
 	/** Chat lines from survival. */
 	private volatile java.util.function.Consumer<Messages.ChatLine> chatHandler = line -> {
 	};
-	/** Sends chat off the server thread: a slow connection must not lag the mirror. */
+	/** Carpet rules and subscriptions from survival. */
+	private volatile java.util.function.Consumer<Messages.CarpetUpdate> carpetHandler = update -> {
+	};
+	/** Sends chat and Carpet updates off the server thread: a slow connection must not lag the mirror. */
 	private final java.util.concurrent.ExecutorService chatSender = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
 		Thread t = new Thread(r, "MirrorForge-Chat");
 		t.setDaemon(true);
@@ -110,17 +113,30 @@ public final class LinkServer {
 		this.chatHandler = handler;
 	}
 
+	public void setCarpetHandler(java.util.function.Consumer<Messages.CarpetUpdate> handler) {
+		this.carpetHandler = handler;
+	}
+
 	/** Sends a chat line to survival; dropped when survival is not connected. */
 	public void sendChat(Messages.ChatLine line) {
+		sendLater(Protocol.CHAT, line.encode());
+	}
+
+	/** Dropped when survival is not connected: its values win after connecting. */
+	public void sendCarpet(Messages.CarpetUpdate update) {
+		sendLater(Protocol.CARPET, update.encode());
+	}
+
+	private void sendLater(byte type, byte[] payload) {
 		SecureChannel current = session;
 		if (current == null || current.isClosed()) {
 			return;
 		}
 		chatSender.execute(() -> {
 			try {
-				current.send(Protocol.CHAT, line.encode());
+				current.send(type, payload);
 			} catch (IOException e) {
-				LOGGER.debug("Could not send a chat line: {}", e.getMessage());
+				LOGGER.debug("Could not send a frame of type {}: {}", type, e.getMessage());
 			}
 		});
 	}
@@ -277,6 +293,7 @@ public final class LinkServer {
 						// survival answered our keep-alive; nothing to do
 					}
 					case Protocol.CHAT -> chatHandler.accept(Messages.ChatLine.decode(frame.payload()));
+					case Protocol.CARPET -> carpetHandler.accept(Messages.CarpetUpdate.decode(frame.payload()));
 					default -> LOGGER.debug("Ignoring unknown frame type {}", frame.type());
 				}
 			}

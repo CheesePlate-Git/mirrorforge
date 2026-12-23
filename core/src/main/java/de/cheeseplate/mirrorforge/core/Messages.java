@@ -182,6 +182,91 @@ public final class Messages {
 		}
 	}
 
+	/**
+	 * A Carpet rule of one server.
+	 *
+	 * @param manager settings manager the rule belongs to: "carpet", or the name an add-on chose
+	 * @param saved   value in the manager's .conf file (/carpet setDefault), {@code null} if it has none
+	 */
+	public record CarpetRule(String manager, String name, String value, String saved) {
+	}
+
+	/**
+	 * What a player chose for one Carpet logger. Carpet knows players by name, not by UUID.
+	 *
+	 * @param option {@code null} for loggers without options
+	 */
+	public record LogSubscription(String player, String logger, boolean subscribed, String option) {
+	}
+
+	/**
+	 * Changed Carpet rules and /log subscriptions.
+	 *
+	 * @param snapshot everything survival has, sent after connecting
+	 * @param seq      number of this update; only survival counts, the mirror sends 0
+	 * @param seen     the last survival update the mirror had applied; 0 from survival
+	 */
+	public record CarpetUpdate(boolean snapshot, long seq, long seen, java.util.List<CarpetRule> rules, java.util.List<LogSubscription> logs) {
+		private static final int MAX_ENTRIES = 100_000;
+
+		public byte[] encode() {
+			return write(out -> {
+				out.writeBoolean(snapshot);
+				out.writeLong(seq);
+				out.writeLong(seen);
+				out.writeInt(rules.size());
+				for (CarpetRule rule : rules) {
+					out.writeUTF(rule.manager());
+					out.writeUTF(rule.name());
+					out.writeUTF(rule.value());
+					writeOptional(out, rule.saved());
+				}
+				out.writeInt(logs.size());
+				for (LogSubscription log : logs) {
+					out.writeUTF(log.player());
+					out.writeUTF(log.logger());
+					out.writeBoolean(log.subscribed());
+					writeOptional(out, log.option());
+				}
+			});
+		}
+
+		public static CarpetUpdate decode(byte[] payload) throws IOException {
+			DataInputStream in = new DataInputStream(new ByteArrayInputStream(payload));
+			boolean snapshot = in.readBoolean();
+			long seq = in.readLong();
+			long seen = in.readLong();
+			java.util.List<CarpetRule> rules = new java.util.ArrayList<>();
+			for (int i = readCount(in); i > 0; i--) {
+				rules.add(new CarpetRule(in.readUTF(), in.readUTF(), in.readUTF(), readOptional(in)));
+			}
+			java.util.List<LogSubscription> logs = new java.util.ArrayList<>();
+			for (int i = readCount(in); i > 0; i--) {
+				logs.add(new LogSubscription(in.readUTF(), in.readUTF(), in.readBoolean(), readOptional(in)));
+			}
+			return new CarpetUpdate(snapshot, seq, seen, rules, logs);
+		}
+
+		private static int readCount(DataInputStream in) throws IOException {
+			int count = in.readInt();
+			if (count < 0 || count > MAX_ENTRIES) {
+				throw new IOException("invalid carpet update size " + count);
+			}
+			return count;
+		}
+
+		private static void writeOptional(DataOutputStream out, String text) throws IOException {
+			out.writeBoolean(text != null);
+			if (text != null) {
+				out.writeUTF(text);
+			}
+		}
+
+		private static String readOptional(DataInputStream in) throws IOException {
+			return in.readBoolean() ? in.readUTF() : null;
+		}
+	}
+
 	@FunctionalInterface
 	private interface Writer {
 		void write(DataOutputStream out) throws IOException;

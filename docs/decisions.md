@@ -2,6 +2,32 @@
 
 Newest entries first.
 
+## 2026-12-23 (0.7.0, Carpet rules and /log subscriptions)
+
+- **New frame type `CARPET`, no new protocol version:** like chat, older
+  versions ignore it. Both server mods need 0.7.0 for the sync to work.
+- **Nothing is sent back:** a change that came over the link is applied with a
+  flag set, so Carpet's own notification about it is ignored.
+- **Survival wins** when the link (re)connects: it sends all rules and
+  subscriptions and the mirror takes them over. It also wins when both change
+  the same thing at once: survival numbers its updates, the mirror says which
+  one it had seen, and survival ignores a change made without knowing its own.
+- **Carpet forgets subscriptions on a restart.** So a restarted survival gets
+  the ones it doesn't know back from the mirror, unsubscribing included.
+  Carpet stores them by player name, so the sync does too.
+- **`defaultLoggers` runs once per player, not once per server:** whoever has
+  a synced subscription counts as already seen on the other server. Otherwise
+  joining there would undo an unsubscribe.
+- **Saved defaults are synced like the values:** `/carpet setDefault` and
+  `removeDefault` run Carpet's own code on the other server and change its
+  .conf file. Carpet tells nobody when only the default changes, so two small
+  mixins report it.
+- **A locked config takes no part,** in either direction.
+- **No list of excluded rules.** Rules the other server doesn't have, or values
+  it refuses, are skipped with a log line.
+- **Carpet stays optional:** the mixins and the bridge are only loaded when it
+  is installed.
+
 ## 2026-12-22 (licence)
 
 - **All three mods are All Rights Reserved now,** like Tinkeroo. The metadata

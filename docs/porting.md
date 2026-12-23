@@ -7,8 +7,8 @@ Version-sensitive calls go into
 ## General steps
 
 1. `gradle.properties`: `minecraft_version`, `loader_version`, `loom_version`,
-   `fabric_api_version`, `litematica_version`, `malilib_version` (Modrinth
-   version ids).
+   `fabric_api_version`, `litematica_version`, `malilib_version`,
+   `carpet_version` (Modrinth version ids).
 2. All three `fabric.mod.json`: `minecraft`, `fabricloader`, `java`, and in
    Mirrormatica the MaLiLib and Litematica ranges.
 3. Build. Look up new names in the Minecraft sources
@@ -37,6 +37,8 @@ Minecraft.
 | `mirror/mixin/ServerLevelAccessor` | `ServerLevel.entityManager` |
 | `mirror/mixin/PersistentEntitySectionManagerAccessor` | `PersistentEntitySectionManager.permanentStorage` |
 | `mirror/mixin/EntityStorageAccessor` | `EntityStorage.simpleRegionStorage`, `emptyChunks` |
+| `shared/carpet/mixin/SettingsManagerMixin`, `SettingsManagerInvoker` | Carpet `SettingsManager.setDefault`, `removeDefault` |
+| `shared/carpet/mixin/LoggerRegistryMixin`, `LoggerRegistryAccessor` | Carpet `LoggerRegistry.subscribePlayer`, `unsubscribePlayer`, `seenPlayers` |
 | `mirrormatica/mixin/GuiBaseRenderMixin` | MaLiLib `GuiBase` render method |
 | `mirrormatica/mixin/GuiBaseAccessor` | MaLiLib `GuiBase.buttons` |
 | `mirrormatica/mixin/LitematicaMainMenuMixin` | Litematica `GuiMainMenu.initGui`, `getButtonWidth` |

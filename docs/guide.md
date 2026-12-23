@@ -2,6 +2,24 @@
 
 As of 2026-12-06 · Minecraft 1.21.10 · Fabric
 
+## What 0.7.0 adds
+
+- **Carpet rules are the same on survival and mirror.** A rule changed on one
+  server changes on the other right away, both with `/carpet <rule> <value>`
+  (until the restart) and with `/carpet setDefault` / `removeDefault` (saved in
+  `world/carpet.conf`). Rules of Carpet add-ons are included.
+- **`/log` subscriptions too:** subscribing, changing the option and
+  unsubscribing count on both servers, also when the player joins the other
+  one later.
+- **Survival wins:** whenever the link connects, the mirror takes over
+  survival's rules, saved defaults included. Rules set only on the mirror while
+  the link was down are lost, and so are unsaved ones when survival restarts.
+- Rules or loggers the other server doesn't have are skipped (see "CarpetSync"
+  in the log). A server with `locked` in its `carpet.conf` neither sends nor
+  takes rules.
+- Update both server mods. Without Carpet they work as before. Mirrormatica is
+  unchanged.
+
 ## What 0.6.3 changes
 
 - **Licence:** all three mods are All Rights Reserved now. Nothing else
