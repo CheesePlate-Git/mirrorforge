@@ -8,6 +8,8 @@ As of 2026-12-06 · Minecraft 1.21.10 · Fabric
   server changes on the other right away, both with `/carpet <rule> <value>`
   (until the restart) and with `/carpet setDefault` / `removeDefault` (saved in
   `world/carpet.conf`). Rules of Carpet add-ons are included.
+- **Three rules stay separate** on each server: `viewDistance`,
+  `simulationDistance` and `customMOTD`.
 - **`/log` subscriptions too:** subscribing, changing the option and
   unsubscribing count on both servers, also when the player joins the other
   one later.

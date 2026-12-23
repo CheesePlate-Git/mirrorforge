@@ -204,6 +204,46 @@ class CarpetSyncTest {
 	}
 
 	@Test
+	void separateRulesStayOnTheirServer() throws IOException {
+		List<String> separate = List.of("viewDistance", "simulationDistance", "customMOTD");
+		for (String name : separate) {
+			survival.rules.put(name, new CarpetRule("carpet", name, "10", "10"));
+			mirror.rules.put(name, new CarpetRule("carpet", name, "4", null));
+		}
+		survival.set("tnt", "true", null);
+		survival.sync.connected();
+		survival.sent.forEach(bytes -> assertTrue(decode(bytes).rules().stream().noneMatch(rule -> separate.contains(rule.name()))));
+		deliver();
+		assertEquals("true", mirror.value("tnt"));
+
+		for (String name : separate) {
+			survival.set(name, "12", "12");
+			mirror.set(name, "5", "5");
+		}
+		assertEquals(0, deliver());
+		mirror.set("xp", "true", null);
+		assertEquals(1, deliver());
+		assertEquals("true", survival.value("xp"));
+
+		// Even if the other server sends them.
+		for (String name : separate) {
+			CarpetUpdate update = new CarpetUpdate(false, 0, Long.MAX_VALUE, List.of(new CarpetRule("carpet", name, "99", "99")), List.of());
+			survival.sync.receive(update);
+			mirror.sync.receive(update);
+			assertEquals(new CarpetRule("carpet", name, "12", "12"), survival.rules.get(name));
+			assertEquals(new CarpetRule("carpet", name, "5", "5"), mirror.rules.get(name));
+		}
+	}
+
+	private static CarpetUpdate decode(byte[] bytes) {
+		try {
+			return CarpetUpdate.decode(bytes);
+		} catch (IOException e) {
+			throw new java.io.UncheckedIOException(e);
+		}
+	}
+
+	@Test
 	void unknownAndRefusedAreSkipped() throws IOException {
 		survival.rules.put("addon", new CarpetRule("carpet", "addon", "true", null));
 		survival.set("tnt", "bad", null);

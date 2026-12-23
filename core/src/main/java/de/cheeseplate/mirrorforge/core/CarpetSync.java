@@ -37,6 +37,9 @@ public final class CarpetSync {
 		boolean apply(LogSubscription wanted);
 	}
 
+	/** Carpet rules that belong to one server: its load and its text in the server list. */
+	private static final Set<String> SEPARATE = Set.of("viewDistance", "simulationDistance", "customMOTD");
+
 	private record RuleKey(String manager, String name) {
 		static RuleKey of(CarpetRule rule) {
 			return new RuleKey(rule.manager(), rule.name());
@@ -73,12 +76,12 @@ public final class CarpetSync {
 
 	/** Survival only: the link is up. */
 	public void connected() {
-		send(true, carpet.rules(), List.copyOf(logs.values()));
+		send(true, carpet.rules().stream().filter(rule -> !isSeparate(rule)).toList(), List.copyOf(logs.values()));
 	}
 
 	/** A rule or its saved default was changed here. */
 	public void ruleChanged(CarpetRule rule) {
-		if (!applying) {
+		if (!applying && !isSeparate(rule)) {
 			send(false, List.of(rule), List.of());
 		}
 	}
@@ -125,6 +128,9 @@ public final class CarpetSync {
 		List<String> unknown = new ArrayList<>();
 		List<String> refused = new ArrayList<>();
 		for (CarpetRule wanted : update.rules()) {
+			if (isSeparate(wanted)) {
+				continue;
+			}
 			CarpetRule now = current.get(RuleKey.of(wanted));
 			if (now == null) {
 				unknown.add(wanted.name());
@@ -152,6 +158,10 @@ public final class CarpetSync {
 			}
 		}
 		log("Carpet /log subscriptions skipped, not possible on this server: ", skipped);
+	}
+
+	private static boolean isSeparate(CarpetRule rule) {
+		return rule.manager().equals("carpet") && SEPARATE.contains(rule.name());
 	}
 
 	/** Survival changed this too, and the mirror didn't know yet when it sent the update. */

@@ -23,8 +23,13 @@ Newest entries first.
   .conf file. Carpet tells nobody when only the default changes, so two small
   mixins report it.
 - **A locked config takes no part,** in either direction.
-- **No list of excluded rules.** Rules the other server doesn't have, or values
-  it refuses, are skipped with a log line.
+- **`viewDistance`, `simulationDistance` and `customMOTD` stay separate** on
+  each server: the mirror has less memory, and the text in the server list
+  should tell the servers apart. A fixed list in `CarpetSync`; both sides leave
+  them out when sending and ignore them when receiving. All other rules are
+  synced, also the ones that can change how farms on survival work.
+- Rules the other server doesn't have, or values it refuses, are skipped with a
+  log line.
 - **Carpet stays optional:** the mixins and the bridge are only loaded when it
   is installed.
 
