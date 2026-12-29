@@ -52,6 +52,8 @@ public final class PlacementService {
 	public static final String OP_UPDATE = "placement-update";
 	public static final String OP_REMOVE = "placement-remove";
 	public static final String OP_FILE = "placement-file";
+	/** Survival's shared material lists, for the mirror to show. */
+	public static final String OP_MATERIALS = "placement-materials";
 	private static final int POLL_TICKS = 40;
 
 	/** Survival's way to the mirror. */
@@ -92,6 +94,8 @@ public final class PlacementService {
 	private boolean polling;
 	private boolean pollAgain;
 	private int ticks;
+	/** Mirror only: its copy of the material lists. */
+	private MaterialViews materials;
 
 	private static final class Upload {
 		final String sha256;
@@ -140,6 +144,11 @@ public final class PlacementService {
 
 	public Path folder() {
 		return folder;
+	}
+
+	/** Mirror: where the material lists from survival go. */
+	public void setMaterials(MaterialViews materials) {
+		this.materials = materials;
 	}
 
 	public synchronized List<SharedPlacement> list() {
@@ -563,6 +572,13 @@ public final class PlacementService {
 				yield new Answer(LibraryWire.message(text.getString()), new byte[0]);
 			}
 			case OP_FILE -> fileAnswer(o.has("sha256") ? o.get("sha256").getAsString() : "");
+			case OP_MATERIALS -> {
+				if (materials == null) {
+					yield new Answer(LibraryWire.error("No material lists here."), new byte[0]);
+				}
+				materials.takeFromSurvival(o);
+				yield new Answer(LibraryWire.message(""), new byte[0]);
+			}
 			default -> new Answer(LibraryWire.error("Unknown request " + op), new byte[0]);
 		};
 	}

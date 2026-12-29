@@ -2,6 +2,31 @@
 
 Newest entries first.
 
+## 2026-12-29 (0.8.0, shared material lists)
+
+Plan with the details: [`plan-material-list-sync.md`](plan-material-list-sync.md).
+
+- **Survival owns the material lists,** unlike the placements, because the
+  build, the chests and the inventories are there. Collecting goes on while
+  the mirror is down. The mirror gets a read-only copy through the existing
+  library requests (`placement-materials`), so the link protocol did not
+  change.
+- **Collected = marked chests + inventories,** both read by the server every
+  5 s. Clients send no amounts, and players without the mod count too.
+- **Heads instead of names.** The uuid goes to the clients, the name does not.
+- **Taking out and putting back earns nothing:** what a player took out of a
+  project chest and still carries is not theirs. Once it is gone from the
+  inventory (usually built) it is forgotten, so builders are not at a
+  disadvantage when they deliver new items later.
+- **Creative players don't count,** their items are endless.
+- **The client counts what is built,** with Litematica's own task, because only
+  Litematica knows which items a block needs. It waits until Litematica has
+  loaded the schematic into the chunk; otherwise the result would be too low
+  and everyone would get it.
+- **Litematica's screen is extended, not replaced,** so search, sorting,
+  ignore and the info HUD keep working.
+- **0.8.0:** 0.7.0 is used by the parked Carpet sync.
+
 ## 2026-12-22 (licence)
 
 - **All three mods are All Rights Reserved now,** like Tinkeroo. The metadata

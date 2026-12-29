@@ -1,6 +1,19 @@
-# MirrorForge 0.6.1 – Update and usage
+# MirrorForge 0.8.0 – Update and usage
 
-As of 2026-12-06 · Minecraft 1.21.10 · Fabric
+As of 2026-12-29 · Minecraft 26.4 · Fabric
+
+## What 0.8.0 adds
+
+- **Shared material lists.** A shared placement can have one material list
+  for everyone: how much is needed, how much all players have collected
+  together, and each player's part of it, shown with their head and without a
+  name. Collected is what lies in marked project chests plus what players
+  carry. Off until someone presses `Sync: OFF` in the list. How it works:
+  [`library.md`](library.md#shared-material-lists).
+- **Update survival, mirror and Mirrormatica together.** Older clients keep
+  working and just don't see the lists. With an older mirror the lists only
+  show on survival.
+- 0.7.0 was never released.
 
 ## What 0.6.3 changes
 
@@ -220,6 +233,9 @@ the library is unavailable there; shared placements still work.
   `placements/`, `testworld-returns.json`, `testworld-spots.json`. The test world itself is in
   `world/dimensions/mirrorforge/testworld/`; delete that folder (with the
   mirror stopped) to start it fresh. On survival: `world/mirrorlink/placements/`.
+- Shared material lists belong to survival:
+  `world/mirrorlink/placements/materials.json`, written every 30 s and when the
+  server stops. The mirror has a copy in `world/mirrorforge/placements/materials.json`.
 
 ## Tested
 
@@ -259,5 +275,17 @@ returns to the last test world spot; `/testworld leave` is rejected. In an
 existing test world, new chunks have white stained glass at y = 0 and air
 from -64; old chunks keep plain glass and load fine with the new height;
 blocks can be set at y = -64 and 319, not at -65.
+
+0.8.0, locally on 26.4 with both dev servers and a client without a window
+(2026-12-29), two players one after the other: amounts for shift-click,
+dragging, a shulker box, a hopper, taking out and putting back, taking what
+someone else delivered; double chest, half of it broken, ender chest refused,
+two projects at one chest; creative mode; ticks; two-click Sync off; the
+counts are the same as in Litematica's own list (doors, water, double slabs,
+crops, chests); lists after a restart; the same list on the mirror without
+buttons; survival with a 0.6.3 mirror and with none; a removed placement takes
+its list along; 50 full chests: 2.4 to 3.6 ms per tick on average. Not tested:
+two players online at the same time, real skins (offline mode has default
+ones), a build of many chunks.
 
 Not tested yet: on the Kinetic servers, and with several players at once.

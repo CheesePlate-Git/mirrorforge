@@ -33,6 +33,8 @@ Minecraft.
 |---|---|
 | `shared/mixin/ChatNameMixin` | `ServerGamePacketListenerImpl.broadcastChatMessage` → `PlayerList.broadcastChatMessage(PlayerChatMessage, ServerPlayer, ChatType$Bound)` |
 | `link/mixin/IOWorkerMixin` | `IOWorker.<init>(RegionStorageInfo, Path, boolean)`, `IOWorker.store(ChunkPos, Supplier)` |
+| `link/mixin/AbstractContainerMenuMixin` | `AbstractContainerMenu.clicked(int, int, ContainerInput, Player)` |
+| `link/mixin/CompoundContainerAccessor` | `CompoundContainer.container1`, `container2` |
 | `mirror/mixin/ChunkMapAccessor` | `ChunkMap.pendingUnloads` |
 | `mirror/mixin/ServerLevelAccessor` | `ServerLevel.entityManager` |
 | `mirror/mixin/PersistentEntitySectionManagerAccessor` | `PersistentEntitySectionManager.permanentStorage` |
@@ -44,6 +46,10 @@ Minecraft.
 | `mirrormatica/mixin/OverlayTypeMixin` | Litematica `ChunkRendererSchematicVbo.getOverlayType(BlockState, BlockState)` |
 | `mirrormatica/mixin/PlacementManagerMixin` | Litematica `SchematicPlacementManager.addSchematicPlacement(SchematicPlacement, boolean)` |
 | `mirrormatica/mixin/MaterialCacheMixin` | Litematica `MaterialCache.getRequiredBuildItemForState(BlockState)` |
+| `mirrormatica/mixin/PlacementMaterialsMixin` | Litematica `SchematicPlacement.getMaterialList()` |
+| `mirrormatica/mixin/MaterialListPlacementAccessor` | Litematica `MaterialListPlacement.placement` |
+| `mirrormatica/mixin/GuiMaterialListMixin` | Litematica `GuiMaterialList.createCounts()`, `materialList`; the bottom row at height - 36 and the wrapped one below |
+| `mirrormatica/mixin/MaterialEntryMixin` | Litematica `WidgetMaterialListEntry.<init>`, `render`, `renderHoveredBlockInfo`, `getFormattedCountString`, column 4 |
 
 ## 26.3 → 26.4 (2026-12-19)
 

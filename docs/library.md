@@ -1,6 +1,6 @@
 # Project library – what every button does
 
-As of 2026-11-24 · MirrorForge 0.5.1 · needs the Mirrormatica client mod
+As of 2026-12-29 · MirrorForge 0.8.0 · needs the Mirrormatica client mod
 (with Litematica) on your client.
 
 The library is one screen. It is the same on both servers: on the creative
@@ -125,7 +125,50 @@ with the distance to you:
 |---|---|
 | **↓** | Saves the schematic as `schematics/MirrorForge/shared/<name>.litematic`, without placing it. |
 | **Show / Hide** | Shows or hides it only for you. Show downloads and loads the schematic the first time. |
-| **✕** | Asks "Remove for all?"; a second click removes it for everyone. Anyone may remove any placement. |
+| **Materials** | Opens the shared material list, with its progress in percent once it is synced (see below). |
+| **✕** | Asks "Remove for all?"; a second click removes it for everyone, with its material list. Anyone may remove any placement. |
+
+## Shared material lists
+
+A shared placement can have one material list for everyone: what is needed,
+how much all players have collected together, and how much of it came from
+each player. It is Litematica's own material list screen with a few additions.
+
+**Opening:** **Materials** in the Shared placements screen. Once a list is
+synced, Litematica's own ways to the placement's material list open it too.
+
+**Turning it on:** `Sync: OFF` at the bottom of the screen, on survival. Every
+placement starts without a shared list.
+
+**What counts as collected:** what lies in the project's chests plus what
+players carry, shulker boxes and bundles included. Ender chests and players in
+creative mode don't count. Updated every 5 seconds, also for players without
+Mirrormatica. Someone who leaves still counts with what they carried.
+
+**Project chests:** open a chest or barrel on survival and click the
+**Project: …** button above it until it shows the right project. A double
+chest is marked as a whole. Broken chests drop out by themselves.
+
+| Part of the screen | What it shows or does |
+|---|---|
+| **Collected** | In project chests + carried. Green when enough is there, together with what is already built. |
+| Heads with amounts | How much of this item each player collected, most first, `+3` = three more players. No names. |
+| Bottom line | Progress of the whole list (built + collected), and each player's total. |
+| Tooltip of a row | Needed, built, in project chests, carried and still to collect. |
+| **Refresh** | Counts again what is built. |
+| **Done by hand** | Off by default. On: each row gets a box to tick; a ticked item counts as complete. |
+| **Sync: ON** | Asks "Stop for everyone?"; a second click deletes the shared list with all amounts. |
+
+**A player's amount** is what they put into project chests plus what they
+carry. Taking something out of a project chest and putting it back earns
+nothing. What hoppers bring counts for the project, but for no player.
+
+**What is built** is counted when someone opens or refreshes the list on
+survival. The placement has to be shown with all its sub-regions, and every
+chunk of the build has to be loaded once. The title says how old the count is,
+or what is missing for a new one.
+
+**On the mirror** the same list is shown, but nothing can be changed there.
 
 ## Where files go
 

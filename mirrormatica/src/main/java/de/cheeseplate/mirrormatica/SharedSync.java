@@ -68,6 +68,23 @@ public final class SharedSync {
 		return list;
 	}
 
+	/** The shared placement with this id, or null. */
+	public static SharedPlacement info(String id) {
+		Managed m = MANAGED.get(id);
+		return m == null ? null : m.info;
+	}
+
+	static String nameOf(String id) {
+		SharedPlacement p = info(id);
+		return p == null ? "?" : p.name;
+	}
+
+	/** The Litematica placement of a shared placement, or null while it is hidden. */
+	static SchematicPlacement placementOf(String id) {
+		Managed m = MANAGED.get(id);
+		return m == null ? null : m.placement;
+	}
+
 	public static boolean isShown(String id) {
 		Managed m = MANAGED.get(id);
 		return m != null && m.placement != null && !m.hiddenLocally;
@@ -295,7 +312,7 @@ public final class SharedSync {
 			}
 			if (m.stableTicks < 20) {
 				m.stableTicks++;
-				if (m.stableTicks == 20 && !now.equals(serverState(m.info))) {
+				if (m.stableTicks == 20 && !now.equals(m.info.spot())) {
 					sendUpdate(m);
 				}
 			}
@@ -402,10 +419,6 @@ public final class SharedSync {
 	private static String state(SchematicPlacement p) {
 		BlockPos o = p.getOrigin();
 		return o.getX() + "," + o.getY() + "," + o.getZ() + "," + p.getRotation().name() + "," + p.getMirror().name();
-	}
-
-	private static String serverState(SharedPlacement p) {
-		return p.origin[0] + "," + p.origin[1] + "," + p.origin[2] + "," + p.rotation + "," + p.mirror;
 	}
 
 	private static boolean isMine(SharedPlacement p) {

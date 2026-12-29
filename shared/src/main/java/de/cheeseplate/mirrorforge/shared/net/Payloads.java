@@ -54,6 +54,9 @@ public final class Payloads {
 		PayloadTypeRegistry.serverboundPlay().register(LibraryRequest.TYPE, LibraryRequest.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(ZoneEditPayload.TYPE, ZoneEditPayload.CODEC);
 		PayloadTypeRegistry.serverboundPlay().register(LibraryAction.TYPE, LibraryAction.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(Materials.TYPE, Materials.CODEC);
+		PayloadTypeRegistry.serverboundPlay().register(MaterialOp.TYPE, MaterialOp.CODEC);
+		PayloadTypeRegistry.clientboundPlay().register(ChestMark.TYPE, ChestMark.CODEC);
 	}
 
 	private static <T extends CustomPacketPayload> CustomPacketPayload.Type<T> typeOf(String path) {
@@ -256,6 +259,74 @@ public final class Payloads {
 
 		@Override
 		public Type<LibraryAction> type() {
+			return TYPE;
+		}
+	}
+
+	/**
+	 * Server to client: the shared material list of one placement (gzip JSON of {@code
+	 * MaterialView}); no data means it is not synced (anymore). Sent once without a placement on
+	 * join, so the client knows that this server has material lists.
+	 */
+	public record Materials(String placementId, byte[] json) implements CustomPacketPayload {
+		public static final Type<Materials> TYPE = typeOf("materials");
+		public static final StreamCodec<FriendlyByteBuf, Materials> CODEC = StreamCodec.of(
+			(buf, p) -> {
+				buf.writeUtf(p.placementId);
+				buf.writeByteArray(p.json);
+			},
+			buf -> new Materials(buf.readUtf(), buf.readByteArray(4 * 1024 * 1024)));
+
+		@Override
+		public Type<Materials> type() {
+			return TYPE;
+		}
+	}
+
+	/**
+	 * Client to server (survival only): change a shared material list.
+	 *
+	 * @param op   {@code sync} (turn it on or off), {@code count} (new counts), {@code hand} (allow
+	 *             ticks by hand), {@code done} (tick one item), {@code chest} (mark the open container
+	 *             for this placement, or for none) or {@code chest-ask} (only answer with the mark)
+	 * @param data gzip JSON of {@link MaterialEdit}
+	 */
+	public record MaterialOp(String op, String placementId, byte[] data) implements CustomPacketPayload {
+		public static final Type<MaterialOp> TYPE = typeOf("material_op");
+		public static final StreamCodec<FriendlyByteBuf, MaterialOp> CODEC = StreamCodec.of(
+			(buf, p) -> {
+				buf.writeUtf(p.op);
+				buf.writeUtf(p.placementId);
+				buf.writeByteArray(p.data);
+			},
+			buf -> new MaterialOp(buf.readUtf(), buf.readUtf(), buf.readByteArray(UPLOAD_PART_BYTES)));
+
+		@Override
+		public Type<MaterialOp> type() {
+			return TYPE;
+		}
+	}
+
+	/** Details of a {@link MaterialOp}. */
+	public static final class MaterialEdit {
+		public boolean on;
+		public String item = "";
+		/** For {@code count}: item id -> total, missing, mismatched. */
+		public java.util.Map<String, int[]> counts = new java.util.LinkedHashMap<>();
+	}
+
+	/** Server to client: which placement the open container is marked for, empty = none. */
+	public record ChestMark(int containerId, String placementId) implements CustomPacketPayload {
+		public static final Type<ChestMark> TYPE = typeOf("chest_mark");
+		public static final StreamCodec<FriendlyByteBuf, ChestMark> CODEC = StreamCodec.of(
+			(buf, p) -> {
+				buf.writeVarInt(p.containerId);
+				buf.writeUtf(p.placementId);
+			},
+			buf -> new ChestMark(buf.readVarInt(), buf.readUtf()));
+
+		@Override
+		public Type<ChestMark> type() {
 			return TYPE;
 		}
 	}

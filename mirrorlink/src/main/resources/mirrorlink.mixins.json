@@ -3,6 +3,8 @@
 	"package": "de.cheeseplate.mirrorforge.link.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"server": [
+		"AbstractContainerMenuMixin",
+		"CompoundContainerAccessor",
 		"IOWorkerMixin"
 	],
 	"injectors": {
