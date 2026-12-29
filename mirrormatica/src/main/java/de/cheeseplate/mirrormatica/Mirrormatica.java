@@ -41,6 +41,7 @@ public final class Mirrormatica implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.Materials.TYPE, (payload, context) -> SharedMaterials.onList(payload));
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.ChestMark.TYPE, (payload, context) -> ChestButton.onMark(payload));
 		ChestButton.register();
+		SignSuggestions.register();
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			if (!overlay && Minecraft.getInstance().gui.screen() instanceof LibraryScreen screen) {
 				screen.status(message);

@@ -76,7 +76,7 @@ public abstract class GuiMaterialListMixin extends GuiListBase<MaterialListEntry
 			});
 			if (view != null) {
 				ButtonGeneric hand = new ButtonGeneric(0, y, -1, 20, "Done by hand: " + (view.handTicks ? "ON" : "OFF"),
-					"Items can be ticked off; a ticked item counts as complete");
+					"Items can be ticked off: they count as complete, move to the bottom and leave the info HUD");
 				right -= hand.getWidth();
 				hand.setX(right);
 				right -= 2;

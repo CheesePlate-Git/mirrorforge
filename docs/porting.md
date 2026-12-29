@@ -50,6 +50,7 @@ Minecraft.
 | `mirrormatica/mixin/MaterialListPlacementAccessor` | Litematica `MaterialListPlacement.placement` |
 | `mirrormatica/mixin/GuiMaterialListMixin` | Litematica `GuiMaterialList.createCounts()`, `materialList`; the bottom row at height - 36 and the wrapped one below |
 | `mirrormatica/mixin/MaterialEntryMixin` | Litematica `WidgetMaterialListEntry.<init>`, `render`, `renderHoveredBlockInfo`, `getFormattedCountString`, column 4 |
+| `mirrormatica/mixin/MaterialSorterMixin` | Litematica `MaterialListSorter.compare`, `materialList` |
 
 ## 26.3 → 26.4 (2026-12-19)
 

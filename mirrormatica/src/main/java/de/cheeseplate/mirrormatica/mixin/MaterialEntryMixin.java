@@ -24,8 +24,11 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/** Rows of a shared material list: a Collected column, a head per player and the tick. */
-@Mixin(value = WidgetMaterialListEntry.class, remap = false)
+/**
+ * Rows of a shared material list: a Collected column, a head per player and the tick.
+ * Applied late, so that the buttons other mods add to a row (Tinkeroo's Search) are there already.
+ */
+@Mixin(value = WidgetMaterialListEntry.class, remap = false, priority = 1100)
 public abstract class MaterialEntryMixin extends WidgetListEntrySortable<MaterialListEntry> {
 	@Shadow @Final private MaterialListBase materialList;
 	@Shadow @Final private WidgetListMaterialList listWidget;

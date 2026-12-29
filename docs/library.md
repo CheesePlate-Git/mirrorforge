@@ -1,6 +1,6 @@
 # Project library – what every button does
 
-As of 2026-12-29 · MirrorForge 0.8.0 · needs the Mirrormatica client mod
+As of 2026-12-29 · MirrorForge 0.9.0 · needs the Mirrormatica client mod
 (with Litematica) on your client.
 
 The library is one screen. It is the same on both servers: on the creative
@@ -145,9 +145,19 @@ players carry, shulker boxes and bundles included. Ender chests and players in
 creative mode don't count. Updated every 5 seconds, also for players without
 Mirrormatica. Someone who leaves still counts with what they carried.
 
-**Project chests:** open a chest or barrel on survival and click the
-**Project: …** button above it until it shows the right project. A double
-chest is marked as a whole. Broken chests drop out by themselves.
+**Project chests** are marked on survival in one of two ways, up to 500 per
+list. A double chest is marked as a whole, and broken chests drop out by
+themselves.
+
+- **Button:** open a chest or barrel and click the small brick icon in the top
+  right corner of its menu. Its tooltip shows the project, each click goes to
+  the next one. A green frame means the chest is marked.
+- **Sign:** write the name of the shared placement on a sign, and nothing else
+  on that side. Every chest and barrel in the 3x3 area around the sign counts,
+  from the sign's own level down to the bottom of the world. The sign screen
+  suggests the names of synced lists: Tab takes the first one, a click any
+  other. Spaces, line breaks and case don't matter. Changing or breaking the
+  sign releases the chests again. The button wins over a sign.
 
 | Part of the screen | What it shows or does |
 |---|---|
@@ -156,7 +166,8 @@ chest is marked as a whole. Broken chests drop out by themselves.
 | Bottom line | Progress of the whole list (built + collected), and each player's total. |
 | Tooltip of a row | Needed, built, in project chests, carried and still to collect. |
 | **Refresh** | Counts again what is built. |
-| **Done by hand** | Off by default. On: each row gets a box to tick; a ticked item counts as complete. |
+| **Done by hand** | Off by default. On: each row gets a box to tick. A ticked item counts as complete for everyone, moves to the bottom of the list and leaves the info HUD. |
+| Info HUD | Shows what is still to collect: without ticked items, items you ignored and items that everyone together has collected. |
 | **Sync: ON** | Asks "Stop for everyone?"; a second click deletes the shared list with all amounts. |
 
 **A player's amount** is what they put into project chests plus what they
