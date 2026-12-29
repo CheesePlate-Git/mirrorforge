@@ -2,6 +2,7 @@ package de.cheeseplate.mirrorforge.shared.model;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -144,5 +145,22 @@ class MaterialListTest {
 		assertEquals(LibraryData.GSON.toJson(list.view()), LibraryData.GSON.toJson(copy.view()));
 		assertEquals(chest.contents, copy.chestAt("minecraft:overworld", new int[] {1, 2, 3}).contents);
 		assertNull(copy.chestAt("minecraft:the_nether", new int[] {1, 2, 3}));
+	}
+
+	@Test
+	void signNameMayBeSpreadOverLines() {
+		assertEquals(ProjectSign.key("Storage Hall North"), ProjectSign.key("storage Hall" + "" + "North "));
+		assertNotEquals(ProjectSign.key("Storage"), ProjectSign.key("Storage 2"));
+		assertEquals("", ProjectSign.key("   "));
+	}
+
+	@Test
+	void signCoversThreeByThreeFromItsLevelDown() {
+		int[] sign = {10, 64, -5};
+		assertTrue(ProjectSign.covers(sign, new int[] {11, 64, -6}));
+		assertTrue(ProjectSign.covers(sign, new int[] {9, -64, -4}));
+		assertFalse(ProjectSign.covers(sign, new int[] {12, 60, -5}));
+		assertFalse(ProjectSign.covers(sign, new int[] {10, 60, -7}));
+		assertFalse(ProjectSign.covers(sign, new int[] {10, 65, -5}));
 	}
 }

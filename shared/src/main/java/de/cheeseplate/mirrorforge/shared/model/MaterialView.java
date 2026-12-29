@@ -40,9 +40,14 @@ public final class MaterialView {
 		}
 	}
 
+	/** Ticked off by hand, and that counts. */
+	public boolean ticked(Item item) {
+		return handTicks && item.done;
+	}
+
 	/** How much of an item is there: built, stored or carried, at most what is needed. */
 	public int have(Item item) {
-		if (handTicks && item.done) {
+		if (ticked(item)) {
 			return item.total;
 		}
 		return (int) Math.min(item.total, (long) item.built() + item.stored + item.carried);

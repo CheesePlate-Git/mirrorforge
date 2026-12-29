@@ -4,6 +4,7 @@ import com.google.gson.reflect.TypeToken;
 import de.cheeseplate.mirrorforge.link.mixin.CompoundContainerAccessor;
 import de.cheeseplate.mirrorforge.shared.model.LibraryData;
 import de.cheeseplate.mirrorforge.shared.model.MaterialList;
+import de.cheeseplate.mirrorforge.shared.model.ProjectSign;
 import de.cheeseplate.mirrorforge.shared.model.SharedPlacement;
 import de.cheeseplate.mirrorforge.shared.net.Payloads;
 import de.cheeseplate.mirrorforge.shared.server.LibraryWire;
@@ -17,11 +18,13 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerBlockEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -31,8 +34,14 @@ import net.minecraft.world.Container;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
 import net.minecraft.world.level.block.entity.BaseContainerBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.block.entity.SignTextSlot;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.chunk.LevelChunk;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,6 +56,9 @@ public final class MaterialTracker {
 	private static final int SCAN_TICKS = 100;
 	private static final int SAVE_TICKS = 600;
 	private static final int MAX_CHESTS = 500;
+
+	/** All signs in loaded chunks. */
+	private static final Set<SignBlockEntity> SIGNS = new HashSet<>();
 
 	private static MaterialTracker instance;
 
@@ -86,6 +98,20 @@ public final class MaterialTracker {
 		instance = this;
 	}
 
+	/** Before the server starts, so that signs in chunks loaded early are known too. */
+	static void watchSigns() {
+		ServerBlockEntityEvents.BLOCK_ENTITY_LOAD.register((block, level) -> {
+			if (block instanceof SignBlockEntity sign) {
+				SIGNS.add(sign);
+			}
+		});
+		ServerBlockEntityEvents.BLOCK_ENTITY_UNLOAD.register((block, level) -> {
+			if (block instanceof SignBlockEntity sign) {
+				SIGNS.remove(sign);
+			}
+		});
+	}
+
 	/** For the container mixin; null before the server has started. */
 	public static MaterialTracker get() {
 		return instance;
@@ -97,6 +123,7 @@ public final class MaterialTracker {
 
 	void stop() {
 		instance = null;
+		SIGNS.clear();
 		save();
 	}
 
@@ -138,6 +165,7 @@ public final class MaterialTracker {
 		if (lists.isEmpty()) {
 			return;
 		}
+		readSigns();
 		for (MaterialList list : lists.values()) {
 			list.chests.removeIf(chest -> !read(chest));
 		}
@@ -155,16 +183,7 @@ public final class MaterialTracker {
 
 	/** Updates the contents of a marked container; false if the container is gone. */
 	private boolean read(MaterialList.Chest chest) {
-		ServerLevel level = null;
-		for (ServerLevel l : server.getAllLevels()) {
-			if (l.dimension().identifier().toString().equals(chest.dimension)) {
-				level = l;
-			}
-		}
-		if (level == null) {
-			return true;
-		}
-		LevelChunk chunk = level.getChunkSource().getChunkNow(chest.pos[0] >> 4, chest.pos[2] >> 4);
+		LevelChunk chunk = loadedChunk(chest.dimension, chest.pos[0], chest.pos[2]);
 		if (chunk == null) {
 			return true; // not loaded: nothing changed there
 		}
@@ -174,6 +193,16 @@ public final class MaterialTracker {
 		}
 		chest.contents = contents(container);
 		return true;
+	}
+
+	/** The chunk of a block position, or null while it is not loaded. */
+	private LevelChunk loadedChunk(String dimension, int x, int z) {
+		for (ServerLevel level : server.getAllLevels()) {
+			if (level.dimension().identifier().toString().equals(dimension)) {
+				return level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+			}
+		}
+		return null;
 	}
 
 	private static Map<String, Integer> contents(Container container) {
@@ -245,8 +274,12 @@ public final class MaterialTracker {
 		return null;
 	}
 
-	/** Marks a container for one list, or for none. */
-	private void mark(List<BaseContainerBlockEntity> blocks, MaterialList target) {
+	/**
+	 * Marks a container for one list, or for none.
+	 *
+	 * @param sign position of the sign that marks it, null for a player
+	 */
+	private void mark(List<BaseContainerBlockEntity> blocks, MaterialList target, int[] sign) {
 		for (BaseContainerBlockEntity block : blocks) {
 			for (MaterialList list : lists.values()) {
 				list.chests.removeIf(chest -> chest.isAt(dimension(block), position(block)));
@@ -255,11 +288,124 @@ public final class MaterialTracker {
 				MaterialList.Chest chest = new MaterialList.Chest();
 				chest.dimension = dimension(block);
 				chest.pos = position(block);
+				chest.sign = sign;
 				chest.contents = contents(block);
 				target.chests.add(chest);
 			}
 		}
 	}
+
+	/** Marks what is not marked yet. A marked half of a double chest decides for the other one. */
+	private void markRest(List<BaseContainerBlockEntity> blocks, MaterialList target, int[] sign) {
+		MaterialList owner = listOf(blocks);
+		if (owner != null) {
+			target = owner;
+			for (BaseContainerBlockEntity block : blocks) {
+				MaterialList.Chest half = owner.chestAt(dimension(block), position(block));
+				if (half != null) {
+					sign = half.sign;
+				}
+			}
+		}
+		for (BaseContainerBlockEntity block : blocks) {
+			if (target.chestAt(dimension(block), position(block)) == null) {
+				mark(List.of(block), target, sign);
+			}
+		}
+	}
+
+	// ------------------------------------------------------------------ project signs
+
+	/** Marks the containers at project signs and releases those whose sign is gone. */
+	private void readSigns() {
+		Map<String, MaterialList> byName = new HashMap<>();
+		for (SharedPlacement p : placements.list()) {
+			MaterialList list = lists.get(p.id);
+			String key = ProjectSign.key(p.name);
+			if (list != null && !key.isEmpty()) {
+				byName.putIfAbsent(key, list);
+			}
+		}
+		record Covered(List<BaseContainerBlockEntity> blocks, MaterialList list, int[] sign) {
+		}
+		List<Covered> covered = new ArrayList<>();
+		Set<String> places = new HashSet<>();
+		for (SignBlockEntity sign : SIGNS) {
+			MaterialList list = byName.get(textOf(sign, SignTextSlot.FRONT));
+			if (list == null) {
+				list = byName.get(textOf(sign, SignTextSlot.BACK));
+			}
+			if (list == null) {
+				continue;
+			}
+			for (BaseContainerBlockEntity block : containersAt(sign)) {
+				List<BaseContainerBlockEntity> blocks = halves(block);
+				covered.add(new Covered(blocks, list, position(sign)));
+				for (BaseContainerBlockEntity half : blocks) {
+					places.add(place(list, dimension(half), position(half)));
+				}
+			}
+		}
+		for (MaterialList list : lists.values()) {
+			list.chests.removeIf(chest -> chest.sign != null && !places.contains(place(list, chest.dimension, chest.pos))
+				&& loadedChunk(chest.dimension, chest.pos[0], chest.pos[2]) != null && !chunksAt(chest.dimension, chest.sign).contains(null));
+		}
+		for (Covered c : covered) {
+			markRest(c.blocks, c.list, c.sign);
+		}
+	}
+
+	private static String textOf(SignBlockEntity sign, SignTextSlot side) {
+		StringBuilder text = new StringBuilder();
+		for (Component line : sign.getText(side).getMessages(false)) {
+			text.append(line.getString());
+		}
+		return ProjectSign.key(text.toString());
+	}
+
+	private static String place(MaterialList list, String dimension, int[] pos) {
+		return list.placementId + " " + dimension + " " + pos[0] + " " + pos[1] + " " + pos[2];
+	}
+
+	/** The one to four chunks of a sign's 3x3 area; null for each that is not loaded. */
+	private Set<LevelChunk> chunksAt(String dimension, int[] sign) {
+		Set<LevelChunk> chunks = new HashSet<>();
+		for (int x = -1; x <= 1; x += 2) {
+			for (int z = -1; z <= 1; z += 2) {
+				chunks.add(loadedChunk(dimension, sign[0] + x, sign[2] + z));
+			}
+		}
+		return chunks;
+	}
+
+	private List<BaseContainerBlockEntity> containersAt(SignBlockEntity sign) {
+		List<BaseContainerBlockEntity> containers = new ArrayList<>();
+		for (LevelChunk chunk : chunksAt(dimension(sign), position(sign))) {
+			if (chunk == null) {
+				continue;
+			}
+			for (BlockEntity block : chunk.getBlockEntities().values()) {
+				if ((block instanceof ChestBlockEntity || block instanceof BarrelBlockEntity) && ProjectSign.covers(position(sign), position(block))) {
+					containers.add((BaseContainerBlockEntity) block);
+				}
+			}
+		}
+		return containers;
+	}
+
+	/** A container and, for a double chest, its other half. */
+	private List<BaseContainerBlockEntity> halves(BaseContainerBlockEntity block) {
+		if (block instanceof ChestBlockEntity && block.getBlockState().getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
+			BlockPos pos = ChestBlock.getConnectedBlockPos(block.getBlockPos(), block.getBlockState());
+			LevelChunk chunk = loadedChunk(dimension(block), pos.getX(), pos.getZ());
+			if (chunk != null && chunk.getBlockEntity(pos) instanceof ChestBlockEntity other) {
+				return List.of(block, other);
+			}
+		}
+		return List.of(block);
+	}
+
+	// ------------------------------------------------------------------ deliveries
 
 	/** Before a click in a container: its contents, or null if it is not marked. */
 	public Map<String, Integer> beforeClick(AbstractContainerMenu menu, ServerPlayer player) {
@@ -283,12 +429,7 @@ public final class MaterialTracker {
 		if (change.isEmpty()) {
 			return;
 		}
-		for (BaseContainerBlockEntity block : blocks) {
-			if (list.chestAt(dimension(block), position(block)) == null) {
-				mark(blocks, list); // a second chest was placed next to a marked one
-				break;
-			}
-		}
+		markRest(blocks, list, null); // a second chest may have been placed next to a marked one
 		list.moved(player.getUUID().toString(), change);
 		unsaved = true;
 	}
@@ -361,9 +502,11 @@ public final class MaterialTracker {
 			return;
 		}
 		if (op.op().equals("chest")) {
-			mark(blocks, lists.get(op.placementId()));
+			mark(blocks, lists.get(op.placementId()), null);
 			scan();
 			publish();
+		} else {
+			readSigns(); // so that the first items put into a new chest count for the player
 		}
 		MaterialList list = listOf(blocks);
 		ServerPlayNetworking.send(player, new Payloads.ChestMark(player.containerMenu.containerId, list == null ? "" : list.placementId));

@@ -37,6 +37,8 @@ public final class MaterialList {
 	public static final class Chest {
 		public String dimension = "";
 		public int[] pos = new int[3];
+		/** Position of the {@link ProjectSign} that marked it, null if a player did with the button. */
+		public int[] sign;
 		/** Contents when it was last loaded. */
 		public Map<String, Integer> contents = new HashMap<>();
 

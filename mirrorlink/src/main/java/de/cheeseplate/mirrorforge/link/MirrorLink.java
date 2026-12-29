@@ -46,6 +46,7 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 
 	@Override
 	public void onInitializeServer() {
+		MaterialTracker.watchSigns();
 		ServerLifecycleEvents.SERVER_STARTING.register(MirrorLink::onStarting);
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			// Shared placements and the library menu work even before the link is set up.

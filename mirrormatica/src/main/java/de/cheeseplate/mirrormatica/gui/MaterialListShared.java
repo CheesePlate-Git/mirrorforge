@@ -63,6 +63,24 @@ public final class MaterialListShared extends MaterialListBase {
 		updateCounts();
 	}
 
+	public boolean isTicked(MaterialListEntry entry) {
+		MaterialView.Item item = item(entry);
+		return item != null && view.ticked(item);
+	}
+
+	/**
+	 * This is what the info HUD shows, and the list with "Hide available" on: without items that
+	 * are ticked off or that everyone together has collected. Ignored ones are out already.
+	 */
+	@Override
+	public void recreateFilteredList() {
+		super.recreateFilteredList();
+		materialListFiltered.removeIf(entry -> {
+			MaterialView.Item item = item(entry);
+			return item != null && view.have(item) >= item.total;
+		});
+	}
+
 	/** Litematica calls this when the list is opened or refreshed. */
 	@Override
 	public void reCreateMaterialList() {

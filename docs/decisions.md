@@ -2,6 +2,28 @@
 
 Newest entries first.
 
+## 2026-12-29 (0.9.0, project signs)
+
+- **A sign belongs to a project if one side has its name and nothing else,**
+  compared without spaces and case, because long names are spread over lines.
+  Only the text counts, so it works without Mirrormatica too.
+- **The server knows all loaded signs** through Fabric's block entity events
+  and compares their text at each scan (5 s). Nothing about signs is stored
+  except which one marked a chest, so existing signs work as soon as a list is
+  synced.
+- **Chests are only released while they and the sign's area are loaded,** so
+  nothing is lost when players are far away.
+- **The button wins over a sign:** it is the more specific choice.
+- **The info HUD leaves out ticked and collected items,** by overriding the
+  filtered list Litematica draws it from. Ticked rows stay in the list, at the
+  bottom, so that they can be unticked. That order is made in Litematica's
+  `MaterialListSorter`: Tinkeroo already replaces the result of the list
+  widget's `getComparator()`, and only one mod can.
+- **Who collected how much is not shown any more,** at the user's wish. Survival
+  still keeps it.
+- **The chest button moves left of other mods' buttons** in the same corner
+  (Tinkeroo has one there that grows under the mouse).
+
 ## 2026-12-29 (0.8.0, shared material lists)
 
 Plan with the details: [`plan-material-list-sync.md`](plan-material-list-sync.md).

@@ -1,6 +1,21 @@
-# MirrorForge 0.8.0 – Update and usage
+# MirrorForge 0.9.0 – Update and usage
 
 As of 2026-12-29 · Minecraft 26.4 · Fabric
+
+## What 0.9.0 adds
+
+- **Project signs.** A sign with the name of a shared placement marks every
+  chest and barrel in the 3x3 area around it, from its level down, for that
+  placement's material list. The sign screen suggests the names.
+- **Ticked items** ("Done by hand") move to the bottom of the shared material
+  list for everyone and leave Litematica's info HUD. The HUD also leaves out
+  what everyone together has collected.
+- **The project button** of chests and barrels is a small icon in the top right
+  corner of their menu now.
+- **No player amounts** in the list any more, only what everyone has collected
+  together.
+- Update survival (for the signs) and Mirrormatica (for everything else). The
+  mirror only gets the new version number.
 
 ## What 0.8.0 adds
 
@@ -287,5 +302,14 @@ buttons; survival with a 0.6.3 mirror and with none; a removed placement takes
 its list along; 50 full chests: 2.4 to 3.6 ms per tick on average. Not tested:
 two players online at the same time, real skins (offline mode has default
 ones), a build of many chunks.
+
+0.9.0, locally the same way (2026-12-29), with Tinkeroo 0.5.0 in the client:
+signs typed, filled in with Tab and by click, on both sides, as hanging sign;
+chests on the sign's level, below it, a double chest with one half in the
+area; not beside, above, droppers or ender chests; changed and broken signs;
+button against sign; a new chest under a sign; after a server restart and with
+the chunks unloaded; order of ticked items and the info HUD, also without
+Tinkeroo; 495 full barrels under one sign and 2048 other signs: 3.2 to 4.0 ms
+per tick on average, 3.5 ms without them.
 
 Not tested yet: on the Kinetic servers, and with several players at once.
