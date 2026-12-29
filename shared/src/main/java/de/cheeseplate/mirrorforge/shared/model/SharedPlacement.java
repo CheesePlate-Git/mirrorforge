@@ -25,6 +25,11 @@ public final class SharedPlacement {
 	public long created;
 	public long modified;
 
+	/** Position, rotation and mirror as text, to notice changes. */
+	public String spot() {
+		return origin[0] + "," + origin[1] + "," + origin[2] + "," + rotation + "," + mirror;
+	}
+
 	public SharedPlacement copy() {
 		SharedPlacement c = new SharedPlacement();
 		c.id = id;

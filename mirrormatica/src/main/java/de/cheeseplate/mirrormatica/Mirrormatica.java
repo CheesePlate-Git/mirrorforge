@@ -38,6 +38,9 @@ public final class Mirrormatica implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.PlacementList.TYPE, (payload, context) -> SharedSync.onList(payload.json()));
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.FilePart.TYPE, (payload, context) -> FileReceiver.accept(payload));
 		ClientPlayNetworking.registerGlobalReceiver(Payloads.LibraryPayload.TYPE, (payload, context) -> onLibrary(payload));
+		ClientPlayNetworking.registerGlobalReceiver(Payloads.Materials.TYPE, (payload, context) -> SharedMaterials.onList(payload));
+		ClientPlayNetworking.registerGlobalReceiver(Payloads.ChestMark.TYPE, (payload, context) -> ChestButton.onMark(payload));
+		ChestButton.register();
 		ClientReceiveMessageEvents.GAME.register((message, overlay) -> {
 			if (!overlay && Minecraft.getInstance().gui.screen() instanceof LibraryScreen screen) {
 				screen.status(message);
@@ -93,6 +96,7 @@ public final class Mirrormatica implements ClientModInitializer {
 		role = null;
 		library = new LibraryData();
 		SharedSync.clear();
+		SharedMaterials.clear();
 		FileReceiver.clear();
 	}
 

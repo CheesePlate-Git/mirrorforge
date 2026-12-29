@@ -1,7 +1,9 @@
 package de.cheeseplate.mirrormatica.gui;
 
+import de.cheeseplate.mirrorforge.shared.model.MaterialView;
 import de.cheeseplate.mirrorforge.shared.model.SharedPlacement;
 import de.cheeseplate.mirrormatica.Mirrormatica;
+import de.cheeseplate.mirrormatica.SharedMaterials;
 import de.cheeseplate.mirrormatica.SharedSync;
 import java.util.ArrayList;
 import java.util.List;
@@ -78,6 +80,11 @@ public final class SharedPlacementsScreen extends Screen {
 			bx = button(g, "↓", 0xFFFFFFFF, bx, y, mouseX, mouseY, "Download the schematic into schematics/MirrorForge/shared/",
 				() -> SharedSync.download(p.id));
 			bx = button(g, shown ? "Hide" : "Show", 0xFF55FFFF, bx, y, mouseX, mouseY, "Only changes what you see", () -> SharedSync.toggle(p.id));
+			if (SharedMaterials.hasList(p.id)) {
+				MaterialView view = SharedMaterials.view(p.id);
+				bx = button(g, view == null ? "Materials" : "Materials " + (int) Math.floor(view.progress() * 100) + " %", 0xFFFFFFFF, bx, y, mouseX, mouseY,
+					"Material list: what is needed and collected", () -> SharedMaterials.open(p.id, this));
+			}
 			String where = p.dimension.replace("minecraft:", "");
 			if (mc.player != null && mc.level != null && mc.level.dimension().identifier().toString().equals(p.dimension)) {
 				double dx = mc.player.getX() - p.origin[0];

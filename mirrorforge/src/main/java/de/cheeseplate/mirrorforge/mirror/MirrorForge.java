@@ -29,6 +29,7 @@ import de.cheeseplate.mirrorforge.shared.net.Payloads;
 import de.cheeseplate.mirrorforge.shared.server.ClientNet;
 import de.cheeseplate.mirrorforge.shared.server.LibraryCommands;
 import de.cheeseplate.mirrorforge.shared.server.LibraryWire;
+import de.cheeseplate.mirrorforge.shared.server.MaterialViews;
 import de.cheeseplate.mirrorforge.shared.server.PlacementService;
 import de.cheeseplate.mirrorforge.shared.server.PlayerRef;
 import de.cheeseplate.mirrorforge.shared.server.chat.ChatBridge;
@@ -78,6 +79,7 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 	private static BaseStore base;
 	private static LibraryStore library;
 	private static PlacementService placements;
+	private static MaterialViews materials;
 	private static ProjectCommands projectCommands;
 	private static LibraryCommands libraryCommands;
 	private static ChatBridge chat;
@@ -115,6 +117,9 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		ClientNet.init(Payloads.ROLE_MIRROR, player -> {
 			if (placements != null) {
 				placements.sendList(player);
+			}
+			if (materials != null) {
+				materials.sendAll(player);
 			}
 		});
 	}
@@ -242,6 +247,8 @@ public final class MirrorForge implements DedicatedServerModInitializer {
 		projectCommands.setMaxAreaChunks(Math.max(1, config.maxAreaChunks));
 		placements = new PlacementService(root.resolve("placements"));
 		placements.start(server);
+		materials = new MaterialViews(server, root.resolve("placements").resolve("materials.json"));
+		placements.setMaterials(materials);
 		libraryCommands = new LibraryCommands(server, Payloads.ROLE_MIRROR, library, placements);
 		ServerPlayNetworking.registerGlobalReceiver(Payloads.ZoneEditPayload.TYPE, (payload, context) -> {
 			ServerPlayer player = context.player();

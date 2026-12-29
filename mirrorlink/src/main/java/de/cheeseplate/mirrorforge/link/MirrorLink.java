@@ -40,6 +40,7 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 	private static String setupProblem;
 	private static ScheduledExecutorService timer;
 	private static PlacementService placements;
+	private static MaterialTracker materials;
 	private static LibraryCommands libraryCommands;
 	private static ChatBridge chat;
 
@@ -49,24 +50,25 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 		ServerLifecycleEvents.SERVER_STARTED.register(server -> {
 			// Shared placements and the library menu work even before the link is set up.
 			// The mirror keeps the shared placements; survival keeps a copy for when the mirror is down.
-			placements = new PlacementService(server.getWorldPath(LevelResource.ROOT).resolve("mirrorlink").resolve("placements"),
-				new PlacementService.Remote() {
-					@Override
-					public boolean connected() {
-						LinkClient c = client;
-						return c != null && c.isConnected();
-					}
+			PlacementService.Remote mirror = new PlacementService.Remote() {
+				@Override
+				public boolean connected() {
+					LinkClient c = client;
+					return c != null && c.isConnected();
+				}
 
-					@Override
-					public java.util.concurrent.CompletableFuture<PlacementService.Answer> request(String op, String json, byte[] data) {
-						LinkClient c = client;
-						if (c == null) {
-							return java.util.concurrent.CompletableFuture.failedFuture(new java.io.IOException("mirror not connected"));
-						}
-						return c.libraryRequest(op, json, data).thenApply(m -> new PlacementService.Answer(m.json(), m.data()));
+				@Override
+				public java.util.concurrent.CompletableFuture<PlacementService.Answer> request(String op, String json, byte[] data) {
+					LinkClient c = client;
+					if (c == null) {
+						return java.util.concurrent.CompletableFuture.failedFuture(new java.io.IOException("mirror not connected"));
 					}
-				});
+					return c.libraryRequest(op, json, data).thenApply(m -> new PlacementService.Answer(m.json(), m.data()));
+				}
+			};
+			placements = new PlacementService(server.getWorldPath(LevelResource.ROOT).resolve("mirrorlink").resolve("placements"), mirror);
 			placements.start(server);
+			materials = new MaterialTracker(server, placements, mirror);
 			libraryCommands = new LibraryCommands(server, Payloads.ROLE_SURVIVAL, new RemoteLibrary(() -> client), placements);
 			startClient(server);
 		});
@@ -77,6 +79,9 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 			if (chat != null) {
 				chat.stop();
 				chat = null;
+			}
+			if (materials != null) {
+				materials.stop();
 			}
 			stopClient();
 		});
@@ -90,6 +95,9 @@ public final class MirrorLink implements DedicatedServerModInitializer {
 		ClientNet.init(Payloads.ROLE_SURVIVAL, player -> {
 			if (placements != null) {
 				placements.sendList(player);
+			}
+			if (materials != null) {
+				materials.sendAll(player);
 			}
 		});
 		// The ✕ button of the library: deleting a project from survival (needs the payload types from ClientNet.init).
