@@ -57,7 +57,7 @@ public abstract class GuiMaterialListMixin extends GuiListBase<MaterialListEntry
 		if (SharedMaterials.canChange()) {
 			String label = view == null ? "Sync: OFF" : mirrormatica$armed ? "Stop for everyone?" : "Sync: ON";
 			ButtonGeneric sync = new ButtonGeneric(0, y, -1, 20, label, view == null
-				? "Share this list with everyone: what is collected, and how much by whom"
+				? "Share this list with everyone: what is needed and what is collected"
 				: "Turning it off deletes the shared list and all amounts");
 			right -= sync.getWidth();
 			sync.setX(right);

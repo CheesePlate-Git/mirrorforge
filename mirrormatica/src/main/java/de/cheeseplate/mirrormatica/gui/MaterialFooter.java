@@ -3,10 +3,8 @@ package de.cheeseplate.mirrormatica.gui;
 import de.cheeseplate.mirrorforge.shared.model.MaterialView;
 import fi.dy.masa.malilib.gui.widgets.WidgetBase;
 import fi.dy.masa.malilib.render.GuiContext;
-import java.util.HashMap;
-import java.util.Map;
 
-/** Bottom line of a shared material list: progress of the whole list and what each player collected. */
+/** Bottom line of a shared material list: progress of the whole list. */
 public final class MaterialFooter extends WidgetBase {
 	private static final int BAR = 90;
 	private final MaterialListShared list;
@@ -29,13 +27,5 @@ public final class MaterialFooter extends WidgetBase {
 		ctx.drawRect(x, y + 5, (int) Math.round(BAR * progress), 10, 0xFF2E8B2E);
 		// Rounded down: 100 % only when nothing is missing.
 		drawCenteredString(ctx, x + BAR / 2, y + 6, 0xFFFFFFFF, (int) Math.floor(progress * 100) + " %");
-		Map<String, Integer> totals = new HashMap<>();
-		view.players.forEach((uuid, items) -> items.forEach((id, amount) -> {
-			MaterialView.Item item = view.items.get(id);
-			if (item != null) {
-				totals.merge(uuid, Math.min(amount, item.total), Integer::sum);
-			}
-		}));
-		PlayerShares.draw(ctx, totals, x + BAR + 10, y + 5, x + width);
 	}
 }

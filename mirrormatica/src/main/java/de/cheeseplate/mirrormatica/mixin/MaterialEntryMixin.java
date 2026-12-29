@@ -3,7 +3,6 @@ package de.cheeseplate.mirrormatica.mixin;
 import de.cheeseplate.mirrorforge.shared.model.MaterialView;
 import de.cheeseplate.mirrormatica.SharedMaterials;
 import de.cheeseplate.mirrormatica.gui.MaterialListShared;
-import de.cheeseplate.mirrormatica.gui.PlayerShares;
 import fi.dy.masa.litematica.gui.widgets.WidgetListMaterialList;
 import fi.dy.masa.litematica.gui.widgets.WidgetMaterialListEntry;
 import fi.dy.masa.litematica.materials.MaterialListBase;
@@ -13,9 +12,7 @@ import fi.dy.masa.malilib.gui.button.ButtonGeneric;
 import fi.dy.masa.malilib.gui.widgets.WidgetBase;
 import fi.dy.masa.malilib.gui.widgets.WidgetListEntrySortable;
 import fi.dy.masa.malilib.render.GuiContext;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -25,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Rows of a shared material list: a Collected column, a head per player and the tick.
+ * Rows of a shared material list: a Collected column and the tick.
  * Applied late, so that the buttons other mods add to a row (Tinkeroo's Search) are there already.
  */
 @Mixin(value = WidgetMaterialListEntry.class, remap = false, priority = 1100)
@@ -90,10 +87,6 @@ public abstract class MaterialEntryMixin extends WidgetListEntrySortable<Materia
 		int collected = item.stored + item.carried;
 		boolean enough = view.have(item) >= item.total;
 		drawString(ctx, column, y + 7, enough ? 0xFF55FF55 : collected > 0 ? 0xFFFFAA00 : 0xFFAAAAAA, Integer.toString(collected));
-		Map<String, Integer> shares = new HashMap<>();
-		String id = MaterialListShared.idOf(entry);
-		view.players.forEach((uuid, items) -> shares.put(uuid, items.getOrDefault(id, 0)));
-		PlayerShares.draw(ctx, shares, column + getStringWidth(header) + 12, y + 6, mirrormatica$buttonsX - 4);
 	}
 
 	@Inject(method = "renderHoveredBlockInfo", at = @At("HEAD"), cancellable = true)

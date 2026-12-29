@@ -19,6 +19,8 @@ Newest entries first.
   bottom, so that they can be unticked. That order is made in Litematica's
   `MaterialListSorter`: Tinkeroo already replaces the result of the list
   widget's `getComparator()`, and only one mod can.
+- **Who collected how much is not shown any more,** at the user's wish. Survival
+  still keeps it.
 - **The chest button moves left of other mods' buttons** in the same corner
   (Tinkeroo has one there that grows under the mouse).
 

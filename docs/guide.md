@@ -12,6 +12,8 @@ As of 2026-12-29 · Minecraft 26.4 · Fabric
   what everyone together has collected.
 - **The project button** of chests and barrels is a small icon in the top right
   corner of their menu now.
+- **No player amounts** in the list any more, only what everyone has collected
+  together.
 - Update survival (for the signs) and Mirrormatica (for everything else). The
   mirror only gets the new version number.
 
