@@ -27,6 +27,15 @@ Jar names carry the Minecraft version: `mirrorlink-<mod_version>+<mc>.jar`.
 new jars on servers and into a Prism instance that still run the old
 Minecraft.
 
+## Chunk data read by name
+
+`BaseStore.BaseChunk.parse` reads `sections`, `Y` and `block_states`, and
+`ChunkApplier.replaceEntities` reads `Entities`. A renamed field gives no
+compile error, so compare them with `SerializableChunkData.write` and
+`EntityStorage`. 26.4 renamed `Status` to `status`, which broke `/mirror-sync`
+until 0.9.1. Test it with a player (Carpet bot) next to the chunks and compare
+blocks, not just the chat message.
+
 ## Mixins to check
 
 | Mixin | Target |

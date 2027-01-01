@@ -11,6 +11,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.world.level.ChunkPos;
 
 /**
  * Chunks requested with {@code /mirror-sync}. They overwrite the mirror even inside project zones
@@ -34,6 +35,8 @@ public final class ForcedSync {
 		final CommandSourceStack source;
 		final Set<ChunkKey> open = ConcurrentHashMap.newKeySet();
 		final int chunks;
+		/** Chunks with a record that was dropped instead of written. */
+		final Set<Long> skipped = ConcurrentHashMap.newKeySet();
 		volatile boolean answered;
 		volatile boolean finished;
 
@@ -89,7 +92,16 @@ public final class ForcedSync {
 		return ready.keySet();
 	}
 
-	/** The record was written (or dropped); any thread. */
+	/** The record was dropped, the mirror keeps what it has. */
+	void skipped(ChunkKey key) {
+		Job job = ready.get(key);
+		if (job != null) {
+			job.skipped.add(ChunkPos.pack(key.x(), key.z()));
+		}
+		done(key);
+	}
+
+	/** The record was written; any thread. */
 	void done(ChunkKey key) {
 		Job job = ready.remove(key);
 		if (job != null) {
@@ -100,8 +112,17 @@ public final class ForcedSync {
 	private void close(Job job, ChunkKey key) {
 		if (job.open.remove(key) && job.open.isEmpty() && !job.finished) {
 			job.finished = true;
-			server.execute(() -> job.source.sendSuccess(() -> Component.literal("Synced " + job.chunks
-				+ (job.chunks == 1 ? " chunk" : " chunks") + " from survival.").withStyle(ChatFormatting.GREEN), true));
+			int synced = job.chunks - job.skipped.size();
+			server.execute(() -> {
+				if (synced > 0) {
+					job.source.sendSuccess(() -> Component.literal("Synced " + synced
+						+ (synced == 1 ? " chunk" : " chunks") + " from survival.").withStyle(ChatFormatting.GREEN), true);
+				}
+				if (!job.skipped.isEmpty()) {
+					job.source.sendFailure(Component.literal(job.skipped.size() + " of " + job.chunks
+						+ " chunks not synced: not generated on survival, or an error. The mirror's log has the details."));
+				}
+			});
 		}
 	}
 

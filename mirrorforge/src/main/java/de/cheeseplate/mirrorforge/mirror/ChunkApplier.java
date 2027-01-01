@@ -43,6 +43,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.storage.EntityStorage;
 import net.minecraft.world.level.chunk.storage.SerializableChunkData;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -240,13 +241,14 @@ public final class ChunkApplier {
 			replaceEntities(level, pos, tag);
 		} else {
 			LevelChunk chunk = level.getChunkSource().getChunkNow(pos.x(), pos.z());
-			if (force && chunk != null && (tag == null || !tag.getStringOr("Status", "").endsWith("full"))) {
+			boolean finished = SerializableChunkData.getChunkStatusFromTag(tag) == ChunkStatus.FULL;
+			if (force && chunk != null && !finished) {
 				// Survival never finished this chunk; the mirror keeps its own.
 				LOGGER.info("{} is not generated on survival, kept the mirror's chunk", key);
 				drop(key);
 				return true;
 			}
-			if (chunk == null || tag == null || !tag.getStringOr("Status", "").endsWith("full")) {
+			if (chunk == null || !finished) {
 				return false;
 			}
 			SerializableChunkData data = SerializableChunkData.parse(level, level.palettedContainerFactory(), tag);
@@ -405,7 +407,9 @@ public final class ChunkApplier {
 
 	private void drop(ChunkKey key) {
 		inbox.drop(key);
-		done(key);
+		if (forced != null) {
+			forced.skipped(key);
+		}
 	}
 
 	private void done(ChunkKey key) {

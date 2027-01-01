@@ -2,6 +2,16 @@
 
 Newest entries first.
 
+## 2027-01-02 (0.9.1, chunk status in 26.4)
+
+- **Minecraft 26.4 renamed the chunk field `Status` to `status`.** The mirror
+  read the old name, took every chunk for not generated on survival and kept
+  its own. Only loaded chunks are checked, so the normal sync into unloaded
+  chunks went on and hid it.
+- **The game reads the status now** (`SerializableChunkData.getChunkStatusFromTag`)
+  instead of a field name in our code, so a rename can't break it silently.
+- **Skipped chunks are not counted as synced.** That message hid the bug.
+
 ## 2026-12-29 (0.9.0, project signs)
 
 - **A sign belongs to a project if one side has its name and nothing else,**
