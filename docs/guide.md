@@ -1,6 +1,18 @@
-# MirrorForge 0.9.0 – Update and usage
+# MirrorForge 0.9.1 – Update and usage
 
-As of 2026-12-29 · Minecraft 26.4 · Fabric
+As of 2027-01-02 · Minecraft 26.4 · Fabric
+
+## What 0.9.1 fixes
+
+- **`/mirror-sync` works again while players are near the chunks.** Since the
+  move to Minecraft 26.4 it skipped every chunk that was loaded on the mirror
+  and still said "Synced".
+- **Chunks kept loaded only by chunk loaders** get survival's changes again.
+  What waited in the inbox since the move is applied after the update.
+- **`/mirror-sync` says how many chunks it could not sync,** instead of
+  counting them as synced.
+- Only MirrorForge changed: `deploy/deploy.sh --mirror-only` is enough. Chunks
+  that were "synced" without effect have to be synced once more.
 
 ## What 0.9.0 adds
 
